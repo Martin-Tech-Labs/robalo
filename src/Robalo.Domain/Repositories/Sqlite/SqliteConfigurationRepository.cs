@@ -53,7 +53,7 @@ public sealed class SqliteConfigurationRepository : IConfigurationRepository
 
                 if (robaloOptions is null)
                 {
-                    _logger.Warning("Configuration {ConfigurationId} deserializatin produced null", result[0].ConfigurationId);
+                    _logger.Warning("Configuration {ConfigurationId} deserialization produced null", result[0].ConfigurationId);
                     return new RobaloConfiguration(result[0].ConfigurationId, result[0].CreatedOn, new RobaloOptions(LlmOptions: null));
                 }
 

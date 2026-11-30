@@ -59,7 +59,20 @@ public class ConfigCommand : AsyncCommand<ConfigCommand.Settings>
         var configurationRepository = new SqliteConfigurationRepository(Log.Logger, new SqliteConnectionFactory(Log.Logger, databaseSettings));
 
         var currentConfig = await GetCurrentConfiguration();
-        currentConfig.Value.Verify();
+
+        try
+        {
+            currentConfig.Value.Verify();
+        }
+        catch (InvalidOperationException exc)
+        {
+            AnsiConsole.MarkupLineInterpolated(CultureInfo.InvariantCulture, $"[bold yellow] ⚠️ Current configuration contains at least one error: [/] [italic] {exc.Message}[/]");
+            AnsiConsole.MarkupLineInterpolated(CultureInfo.InvariantCulture, $"[bold] You will be prompted to fix the configuration in the process.[/]");
+            AnsiConsole.MarkupLineInterpolated(CultureInfo.InvariantCulture, $"[bold italic] Press any key to continue...[/]");
+            await AnsiConsole.Console.Input.ReadKeyAsync(
+                intercept: true,
+                cancellationToken: cancellationToken);
+        }
 
         var llmOptionsOrNone = await Helper.GetLlmOptionsInteractive(cancellationToken, currentConfig.Value.LlmOptions);
 

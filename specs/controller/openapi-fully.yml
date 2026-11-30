@@ -171,6 +171,7 @@ paths:
                           - endpoint
                           - model
                           - key
+                          - context_size
                         additionalProperties: false
                         properties:
                           endpoint:
@@ -182,6 +183,8 @@ paths:
                             type: string
                             readOnly: true
                             description: Credential value is hidden in this response.
+                          context_size:
+                            type: integer
               examples:
                 default:
                   value:
@@ -192,6 +195,7 @@ paths:
                         endpoint: http://localhost:11500/v1/
                         model: test-model
                         key: <hidden>
+                        context_size: ''
         '401':
           description: Missing or invalid Controller access token.
           content: *ref_2

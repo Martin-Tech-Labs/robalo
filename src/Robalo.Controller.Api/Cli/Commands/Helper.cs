@@ -90,6 +90,16 @@ public static class Helper
               .AddChoices(models.Value.Select(m => m.Id).OrderBy(k => k)),
           cancellationToken);
 
-        return new LlmOptions { Endpoint = endpoint, Key = key, Model = model };
+
+        var defaultContextSize = 16 * 1024;
+        var minContextSize = 4 * 1024;
+        var maxContextSize = 100 * 1024 * 1024;
+        var contextSize = await AnsiConsole
+            .PromptAsync(new TextPrompt<int>("Specify or confirm the context length supported by the model")
+                .DefaultValue(llmOptions?.Endpoint == endpoint && llmOptions.ContextSize >= minContextSize ? llmOptions.ContextSize : defaultContextSize)
+                .Validate(c => c >= minContextSize, $"Must be at least {minContextSize}")
+                .Validate(c => c <= maxContextSize, $"Must not exceed {maxContextSize}"), cancellationToken);
+
+        return new LlmOptions { Endpoint = endpoint, Key = key, Model = model, ContextSize = contextSize };
     }
 }

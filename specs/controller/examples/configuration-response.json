@@ -5,7 +5,8 @@
         "Llm": {
             "endpoint": "http://localhost:11500/v1/",
             "model": "test-model",
-            "key": "<hidden>"
+            "key": "<hidden>",
+            "context_size": 4096
         }
     }
 }
