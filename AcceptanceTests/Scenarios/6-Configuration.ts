@@ -30,5 +30,6 @@ describe('6 - Configuration @configuration @root', () => {
         });
 
         it("And I verify the llm key is hidden", () => expect(response.body.data.Llm.key).to.equal("<hidden>"));
+        it("And I verify the context size is greater or equal 4096", () => expect(response.body.data.Llm.context_size).to.be.greaterThanOrEqual(4096));
     })
 });
