@@ -21,7 +21,6 @@ public static class Helper
         endpointChoices["OpenAI (https://api.openai.com/v1/)"] = new("https://api.openai.com/v1/");
         endpointChoices["Anthropic (https://api.anthropic.com/v1)"] = new("https://api.anthropic.com/v1");
 
-
         const string custom = "Custom";
 
         var choice = await AnsiConsole.PromptAsync(
@@ -82,7 +81,11 @@ public static class Helper
 
         var model = await AnsiConsole.PromptAsync(
           new SelectionPrompt<string>()
-              .Title("Choose a model")
+              .Title("Choose or confirm a model")
+              .DefaultValue(llmOptions?.Model)
+              .UseConverter(id => id == llmOptions?.Model
+              ? $"{Markup.Escape(id)} [bold italic] (currently configured model)[/]"
+              : Markup.Escape(id))
               .MoreChoicesText($"[grey](Use arrow keys to see more models ({models.Value.Count} available))[/]")
               .EnableSearch()
               .SearchPlaceholderText("Type to search models...")
@@ -90,6 +93,16 @@ public static class Helper
               .AddChoices(models.Value.Select(m => m.Id).OrderBy(k => k)),
           cancellationToken);
 
-        return new LlmOptions { Endpoint = endpoint, Key = key, Model = model };
+
+        var defaultContextSize = 16 * 1024;
+        var minContextSize = 4 * 1024;
+        var maxContextSize = 100 * 1024 * 1024;
+        var contextSize = await AnsiConsole
+            .PromptAsync(new TextPrompt<int>("Specify or confirm the context size (number of tokens) supported by the model")
+                .DefaultValue(llmOptions?.Endpoint == endpoint && llmOptions?.Model == model && llmOptions.ContextSize >= minContextSize ? llmOptions.ContextSize : defaultContextSize)
+                .Validate(c => c >= minContextSize, $"Must be at least {minContextSize}")
+                .Validate(c => c <= maxContextSize, $"Must not exceed {maxContextSize}"), cancellationToken);
+
+        return new LlmOptions { Endpoint = endpoint, Key = key, Model = model, ContextSize = contextSize };
     }
 }

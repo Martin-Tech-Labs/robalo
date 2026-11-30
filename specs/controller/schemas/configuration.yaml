@@ -32,6 +32,7 @@ properties:
           - endpoint
           - model
           - key
+          - context_size
         additionalProperties: false
         properties:
           endpoint:
@@ -43,3 +44,5 @@ properties:
             type: string
             readOnly: true
             description: Credential value is hidden in this response.
+          context_size:
+            type: integer

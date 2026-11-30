@@ -19,6 +19,7 @@ public class ConfigurationRepositorySourceTests
     public void ShouldLoadValidConfiguration()
     {
         var expected = _fixture.Create<RobaloConfiguration>();
+        expected.Value.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
         expected.Value.Verify();
 
         _repository.Setup(s => s.LoadConfiguration(It.IsAny<CancellationToken>())).ReturnsAsync(expected);
@@ -39,6 +40,8 @@ public class ConfigurationRepositorySourceTests
     public void OnReload_ShouldLoadNewConfigation()
     {
         var oldConfig = _fixture.Create<RobaloConfiguration>() with { ConfigurationId = 1 };
+        oldConfig.Value.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
+
         oldConfig.Value.Verify();
 
         _repository.Setup(s => s.LoadConfiguration(It.IsAny<CancellationToken>())).ReturnsAsync(oldConfig);
@@ -53,6 +56,7 @@ public class ConfigurationRepositorySourceTests
         options.ShouldBeEquivalentTo(oldConfig.Value.LlmOptions);
 
         var newConfig = _fixture.Create<RobaloConfiguration>() with { ConfigurationId = 2 };
+        newConfig.Value.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
         newConfig.Value.Verify();
 
         _repository.Setup(s => s.LoadConfiguration(It.IsAny<CancellationToken>())).ReturnsAsync(newConfig);
@@ -68,6 +72,7 @@ public class ConfigurationRepositorySourceTests
     public void OnReload_ShouldNorReloadConfigation_WithSameId()
     {
         var oldConfig = _fixture.Create<RobaloConfiguration>() with { ConfigurationId = 1 };
+        oldConfig.Value.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
         oldConfig.Value.Verify();
 
         _repository.Setup(s => s.LoadConfiguration(It.IsAny<CancellationToken>())).ReturnsAsync(oldConfig);
@@ -82,6 +87,7 @@ public class ConfigurationRepositorySourceTests
         options.ShouldBeEquivalentTo(oldConfig.Value.LlmOptions);
 
         var newConfig = _fixture.Create<RobaloConfiguration>() with { ConfigurationId = 1 };
+        newConfig.Value.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
         newConfig.Value.Verify();
 
         _repository.Setup(s => s.LoadConfiguration(It.IsAny<CancellationToken>())).ReturnsAsync(newConfig);
@@ -97,6 +103,7 @@ public class ConfigurationRepositorySourceTests
     public void OnReload_ShouldNorReloadConfigation_WhenNoneReturned()
     {
         var oldConfig = _fixture.Create<RobaloConfiguration>() with { ConfigurationId = 1 };
+        oldConfig.Value.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
         oldConfig.Value.Verify();
 
         _repository.Setup(s => s.LoadConfiguration(It.IsAny<CancellationToken>())).ReturnsAsync(oldConfig);
@@ -123,6 +130,7 @@ public class ConfigurationRepositorySourceTests
     public void OnReload_ShouldNorReloadConfigation_WhenConfigurationIsInvalid()
     {
         var oldConfig = _fixture.Create<RobaloConfiguration>() with { ConfigurationId = 1 };
+        oldConfig.Value.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
         oldConfig.Value.Verify();
 
         _repository.Setup(s => s.LoadConfiguration(It.IsAny<CancellationToken>())).ReturnsAsync(oldConfig);
@@ -137,6 +145,7 @@ public class ConfigurationRepositorySourceTests
         options.ShouldBeEquivalentTo(oldConfig.Value.LlmOptions);
 
         var newConfig = _fixture.Create<RobaloConfiguration>() with { ConfigurationId = 2 };
+        newConfig.Value.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
         newConfig.Value.Verify();
         newConfig.Value.LlmOptions.Endpoint = null;
 
@@ -154,6 +163,7 @@ public class ConfigurationRepositorySourceTests
     public void ShouldThrowExceptionOnInvalidConfiguration()
     {
         var config = _fixture.Create<RobaloConfiguration>();
+        config.Value.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
         config.Value.LlmOptions!.Endpoint = null;
 
         _repository.Setup(s => s.LoadConfiguration(It.IsAny<CancellationToken>())).ReturnsAsync(config);
@@ -178,6 +188,7 @@ public class ConfigurationRepositorySourceTests
     {
         TimeSpan pollingInterval = TimeSpan.FromMilliseconds(50);
         var oldConfig = _fixture.Create<RobaloConfiguration>() with { ConfigurationId = 1 };
+        oldConfig.Value.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
         oldConfig.Value.Verify();
         _repository.Setup(r => r.LoadConfiguration(It.IsAny<CancellationToken>())).ReturnsAsync(oldConfig);
 
@@ -200,6 +211,7 @@ public class ConfigurationRepositorySourceTests
         var changed = new TaskCompletionSource<LlmOptions>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var newConfig = _fixture.Create<RobaloConfiguration>() with { ConfigurationId = 2 };
+        newConfig.Value.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
         newConfig.Value.Verify();
         _repository.Setup(r => r.LoadConfiguration(It.IsAny<CancellationToken>())).ReturnsAsync(newConfig);
 

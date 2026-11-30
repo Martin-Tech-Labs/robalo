@@ -1,10 +1,10 @@
 namespace Robalo.Common.Models;
 
-public record Created;
-public record Updated;
-public record NoChanges;
-public record ConcurrencyConflict;
-public record NotFound;
+public sealed record Created;
+public sealed record Updated;
+public sealed record NoChanges;
+public sealed record ConcurrencyConflict;
+public sealed record NotFound;
 public struct Failure;
 public struct Success;
 

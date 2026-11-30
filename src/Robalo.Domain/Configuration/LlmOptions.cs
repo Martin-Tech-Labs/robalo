@@ -3,9 +3,10 @@ using Robalo.Common.Extensions;
 
 namespace Robalo.Domain.Configuration;
 
-public sealed class LlmOptions
+public sealed record LlmOptions
 {
     public Uri? Endpoint { get; set; }
+    public int ContextSize { get; set; }
     public string? Model { get; set; }
     public string? Key { get; set; }
 
@@ -15,10 +16,7 @@ public sealed class LlmOptions
         return new LlmSettings(Endpoint!, Model, Key);
     }
 
-    public LlmOptions ToSafeOptions()
-    {
-        return new() { Endpoint = Endpoint, Model = Model, Key = "<hidden>" };
-    }
+    public LlmOptions ToSafeOptions() => this with { Key = "<hidden>" };
 
     [MemberNotNull(nameof(Model))]
     [MemberNotNull(nameof(Key))]
@@ -38,6 +36,13 @@ public sealed class LlmOptions
         if (string.IsNullOrWhiteSpace(Key))
         {
             throw new InvalidOperationException($"{nameof(Key)} must be provided");
+        }
+
+        const int minContextSize = 4 * 1024, maxContextSize = 100 * 1024 * 1024;
+
+        if (ContextSize < minContextSize || ContextSize > maxContextSize)
+        {
+            throw new InvalidOperationException($"{nameof(ContextSize)} must be provided and lie between {minContextSize} and {maxContextSize}");
         }
     }
 }

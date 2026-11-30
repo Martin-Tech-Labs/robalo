@@ -19,6 +19,7 @@ export interface Configuration {
        * Credential value is hidden in this response.
        */
       key: string;
+      context_size: number;
     };
   };
 }
