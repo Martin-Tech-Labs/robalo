@@ -2,6 +2,7 @@
 using Robalo.Common.Extensions;
 using Robalo.Common.Models;
 using Robalo.Domain.Clients;
+using Robalo.Domain.Models;
 
 namespace Robalo.Domain.Services;
 
@@ -16,7 +17,7 @@ public sealed class CompactThreadService : ICompactThreadService
         _llmClient = llmClient;
     }
 
-    public async Task CompactAndRefreshThread(Thread thread, CancellationToken cancellationToken)
+    public async Task<CompactionResult> CompactAndRefreshThread(Thread thread, CancellationToken cancellationToken)
     {
         if (!thread.PersistedVersion.HasValue || thread.PersistedVersion != thread.PendingVersion)
         {
@@ -24,10 +25,26 @@ public sealed class CompactThreadService : ICompactThreadService
         }
 
         var model = "test";
+        var maxContextSize = 32_000;
 
-        var index = thread.Context.ToList().FindLastIndex(c => c.PromptTokens.HasValue && c.Model == model);
+        var contextSize = CalculateContextSize(thread.Context, model);
+        if (contextSize < maxContextSize)
+        {
+            return new NoCompactionNecessary();
+        }
+
+        
+
+        return new CompactionSucceeded();
+
+
+    }
+
+    private static int CalculateContextSize(IReadOnlyList<ContextMessage> context, string model)
+    {
+        var index = context.ToList().FindLastIndex(c => c.PromptTokens.HasValue && c.Model == model);
         int contextSize = 0;
-        if (index != -1 && thread.Context[index].Model == model && thread.Context[index].PromptTokens is Some<int> promptTokens)
+        if (index != -1 && context[index].Model == model && context[index].PromptTokens is Some<int> promptTokens)
         {
             contextSize = promptTokens;
         }
@@ -36,10 +53,9 @@ public sealed class CompactThreadService : ICompactThreadService
             index = 0;
         }
 
-        for (var i = index; i < thread.Context.Count; i++)
+        for (var i = index; i < context.Count; i++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var message = thread.Context[i];
+            var message = context[i];
             if (message.Model == model && message.Tokens is Some<int> tokens)
             {
                 contextSize += tokens;
@@ -49,5 +65,7 @@ public sealed class CompactThreadService : ICompactThreadService
                 contextSize += (message.Content.Length + 3) / 4;
             }
         }
+
+        return contextSize;
     }
 }
