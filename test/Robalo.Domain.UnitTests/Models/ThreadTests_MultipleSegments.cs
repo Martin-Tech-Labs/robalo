@@ -416,19 +416,19 @@ public class ThreadTests_MultipleSegments
         messageCopied.OriginalMessageId.ShouldBe(originalMessageId);
         events.AddRange(thread.PendingEvents);
         thread.MarkAggregateAsSynchronized();
-        thread.IsAnswered.ShouldBeTrue();
+        thread.IsAnswered.ShouldBeFalse();
         thread.ModifiedOn.ShouldBe(_utcNow.AddSeconds(2));
         var context = thread.Context;
 
         var thread2 = Thread.Rehydrate(thread.Id, thread.CreatedOn, thread.Title, thread.PersistedVersion.ValueOrFailure, events);
-        thread2.IsAnswered.ShouldBeTrue();
+        thread2.IsAnswered.ShouldBe(thread.IsAnswered);
         thread2.Context.ShouldBeEquivalentTo(context);
         thread2.ModifiedOn.ShouldBe(thread.ModifiedOn);
 
         thread2.AddBreakMessage(_fixture.Create<string>(), thread2.ModifiedOn.AddSeconds(1));
         thread2.IsAnswered.ShouldBeTrue();
         thread2.AddCopyOfMessage(thread2.ExtendedContext.Single(), thread2.ModifiedOn.AddSeconds(1));
-        thread2.IsAnswered.ShouldBeTrue();
+        thread2.IsAnswered.ShouldBeFalse();
         thread2.Context.Single().Role.ShouldBe(MessageRole.User);
         thread2.Context.Single().Content.ShouldBe(content);
         thread2.Context.Single().MessageId.ShouldNotBe(messageId);
@@ -581,7 +581,53 @@ public class ThreadTests_MultipleSegments
     }
 
     [Fact]
-    public void Check_Answering_Logic()
+    public async Task Check_Answering_Logic_With_Copy_Of_User_Messages()
+    {
+        var events = new List<MessageAdded>();
+        var thread = Thread.NewThread(_utcNow)
+            .AddUserMessage(_fixture.Create<string>(), _utcNow)
+            .AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(1));
+
+        thread.AddAssistantMessage(_fixture.Create<string>(), thread.Context[0].MessageId, _fixture.Create<int>(), _fixture.Create<int>(), _fixture.Create<string>(), _utcNow.AddSeconds(2));
+
+        events.AddRange(thread.PendingEvents);
+        thread.MarkAggregateAsSynchronized();
+        thread.AddBreakMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
+
+        thread.IsAnswered.ShouldBeTrue();
+        thread.AddCopyOfMessage(thread.ExtendedContext[0], thread.ModifiedOn.AddSeconds(1));
+        var uc1 = thread.PendingEvents[^1].MessageId;
+        thread.IsAnswered.ShouldBeFalse();
+        thread.AddSummaryMessage(_fixture.Create<string>(), thread.ExtendedContext.Select(e => e.MessageId).ToList(), _fixture.Create<int>(), _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
+        var s1 = thread.PendingEvents[^1].MessageId;
+        thread.IsAnswered.ShouldBeFalse();
+        thread.AddCopyOfMessage(thread.ExtendedContext[1], thread.ModifiedOn.AddSeconds(1));
+        var ac1 = thread.PendingEvents[^1].MessageId;
+        thread.IsAnswered.ShouldBeTrue();
+        thread.AddCopyOfMessage(thread.ExtendedContext[^1], thread.ModifiedOn.AddSeconds(1));
+        var uc2 = thread.PendingEvents[^1].MessageId;
+        thread.IsAnswered.ShouldBeFalse();
+        thread.AddSummaryMessage(_fixture.Create<string>(), thread.ExtendedContext.Select(e => e.MessageId).ToList(), _fixture.Create<int>(), _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
+        var s2 = thread.PendingEvents[^1].MessageId;
+        thread.IsAnswered.ShouldBeFalse();
+        thread.AddAssistantMessage(_fixture.Create<string>(), thread.Context[^2].MessageId, _fixture.Create<int>(), _fixture.Create<int>(), _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
+        var a1 = thread.PendingEvents[^1].MessageId;
+        thread.IsAnswered.ShouldBeTrue();
+        thread.Context.Select(c => c.MessageId).ToArray().ShouldBe([uc1, s1, ac1, uc2, a1, s2]);
+        events.AddRange(thread.PendingEvents);
+        thread.MarkAggregateAsSynchronized();
+        var thread2 = Thread.Rehydrate(thread.Id, thread.CreatedOn, thread.Title, thread.PersistedVersion.ValueOrFailure, events);
+        Assert.Equivalent(thread, thread2);
+        thread2.Context.Select(c => c.MessageId).ShouldBe(thread.Context.Select(c => c.MessageId));
+        thread.AddBreakMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
+        thread.AddCopyOfMessage(thread.ExtendedContext.Single(m => m.MessageId == uc1), thread.ModifiedOn.AddSeconds(1));
+        thread.IsAnswered.ShouldBeFalse();
+        thread.AddCopyOfMessage(thread.ExtendedContext.Single(m => m.MessageId == ac1), thread.ModifiedOn.AddSeconds(1));
+        thread.IsAnswered.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Check_Answering_Logic_With_Normal_User_Messages()
     {
         var thread = Thread.NewThread(_utcNow)
             .AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(1))
@@ -612,8 +658,6 @@ public class ThreadTests_MultipleSegments
         thread2.IsAnswered.ShouldBe(thread.IsAnswered);
         thread2.AddAssistantMessage(_fixture.Create<string>(), messageIdUser, _fixture.Create<int>(), _fixture.Create<int>(), _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
         thread2.IsAnswered.ShouldBeTrue();
-        thread2.Context.Select(c => c.MessageId).ToList().ShouldBeEquivalentTo(new List<MessageIdentifier> {
-            messageIdSummary, llmIdSummary, messageIdUser, thread2.PendingEvents.Single().MessageId, llmIdExtended });
-
+        thread2.Context.Select(c => c.MessageId).ToList().ShouldBeEquivalentTo(new List<MessageIdentifier> { messageIdSummary, llmIdSummary, messageIdUser, thread2.PendingEvents.Single().MessageId, llmIdExtended });
     }
 }
