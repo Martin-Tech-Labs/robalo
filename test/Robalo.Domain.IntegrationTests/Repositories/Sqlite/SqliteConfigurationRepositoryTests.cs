@@ -40,6 +40,7 @@ public class SqliteConfigurationRepositoryTests : IDisposable
     public async Task SaveConfiguration_ShouldCorrentlySaveConfiguration()
     {
         var config = _fixture.Create<RobaloOptions>();
+        config.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
         config.Verify();
         var resultSave = await _sut.SaveConfiguration(config, _utcNow, TestContext.Current.CancellationToken);
         resultSave.ShouldBe(1);
@@ -62,6 +63,7 @@ public class SqliteConfigurationRepositoryTests : IDisposable
         for (var i = 1; i <= number; i++)
         {
             var config = _fixture.Create<RobaloOptions>();
+            config.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
             config.Verify();
             configs.Add(config);
         }

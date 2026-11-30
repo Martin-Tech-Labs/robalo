@@ -59,6 +59,7 @@ public class ConfigurationController_GetTests
     public async Task OnExistingConfiguration_ShouldReturnOk_WithLinks()
     {
         var robaloConfig = _fixture.Create<RobaloConfiguration>();
+        robaloConfig.Value.LlmOptions?.ContextSize = 4 * 1024 + _fixture.Create<int>();
         robaloConfig.Value.Verify();
         _repository.Setup(r => r.LoadConfiguration(TestContext.Current.CancellationToken)).ReturnsAsync(robaloConfig);
         var result = await _sut.Get(TestContext.Current.CancellationToken);
@@ -80,5 +81,6 @@ public class ConfigurationController_GetTests
         serviceDiscovery.Data.LlmOptions.Model.ShouldBe(robaloConfig.Value.LlmOptions!.Model);
         serviceDiscovery.Data.LlmOptions.Key.ShouldNotBe(robaloConfig.Value.LlmOptions!.Key);
         serviceDiscovery.Data.LlmOptions.Key.ShouldBe("<hidden>");
+        serviceDiscovery.Data.LlmOptions.ContextSize.ShouldBe(robaloConfig.Value.LlmOptions!.ContextSize);
     }
 }
