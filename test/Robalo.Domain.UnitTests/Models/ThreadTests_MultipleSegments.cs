@@ -618,7 +618,7 @@ public class ThreadTests_MultipleSegments
         thread.MarkAggregateAsSynchronized();
         var thread2 = Thread.Rehydrate(thread.Id, thread.CreatedOn, thread.Title, thread.PersistedVersion.ValueOrFailure, events);
         Assert.Equivalent(thread, thread2);
-        thread2.Context.Select(c => c.MessageId).ShouldBe(thread2.Context.Select(c => c.MessageId));
+        thread2.Context.Select(c => c.MessageId).ShouldBe(thread.Context.Select(c => c.MessageId));
         thread.AddBreakMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
         thread.AddCopyOfMessage(thread.ExtendedContext.Single(m => m.MessageId == uc1), thread.ModifiedOn.AddSeconds(1));
         thread.IsAnswered.ShouldBeFalse();
