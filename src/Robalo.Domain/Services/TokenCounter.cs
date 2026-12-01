@@ -8,7 +8,6 @@ public sealed class TokenCounter : ITokenCounter
 {
     const double _charactersPerToken = 4;
     const double _extraTokensPerMessage = 3;
-    
     readonly ILogger _logger;
     public TokenCounter(ILogger logger)
     {
@@ -24,6 +23,15 @@ public sealed class TokenCounter : ITokenCounter
         }
 
         var lastAssistantMessageForModelIndex = messages.ToList().FindLastIndex(c => c.PromptTokens.HasValue && c.Model == model);
+
+        // Special case, when a context starts with an AssistantMEssage with PromptTokens, but there's no prompt before, so we need to ignore PromptTokens.
+        // This should not happen in Production generally.
+
+        if (lastAssistantMessageForModelIndex == 0)
+        {
+            _logger.Warning("Context starts with an assistant message and non-zero PromptTokens, which is unexpected");
+            lastAssistantMessageForModelIndex = -1;
+        }
 
         double contextSize = 0;
 
@@ -42,8 +50,8 @@ public sealed class TokenCounter : ITokenCounter
         return contextSize;
     }
 
-    private static double GetTokenEstimate(int length) => _extraTokensPerMessage + length / _charactersPerToken;
+    private static double GetTokenEstimate(int length) => length / _charactersPerToken;
 
     public double GetTokenEstimate(string model, ContextMessage message) =>
-        message.Model == model && message.Tokens is Some<int> tokens ? tokens : GetTokenEstimate(message.Content.Length);
+       _extraTokensPerMessage + (message.Model == model && message.Tokens is Some<int> tokens ? tokens : GetTokenEstimate(message.Content.Length));
 }
