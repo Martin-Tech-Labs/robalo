@@ -84,6 +84,12 @@ public class ConfigCommand : AsyncCommand<ConfigCommand.Settings>
         var robaloOptions = new RobaloOptions(llmOptions);
         robaloOptions.Verify();
 
+        if (robaloOptions.Equals(currentConfig.Value))
+        {
+            AnsiConsole.MarkupLineInterpolated(CultureInfo.InvariantCulture, $"[bold blue]New configuration is the same as the existing configuration, hence no changes were made.[/]");
+            return Exitcodes.Success;
+        }
+
         await configurationRepository.SaveConfiguration(robaloOptions, _dateTimeOffsetProvider.UtcNow, cancellationToken);
 
         AnsiConsole.MarkupLineInterpolated(CultureInfo.InvariantCulture, $"[bold green]Success! Configuration has been updated and will shortly take effect. No restart is necessary.[/]");
