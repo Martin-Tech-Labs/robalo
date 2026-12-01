@@ -27,22 +27,19 @@ public sealed class CompactThreadService : ICompactThreadService
         var model = "test";
         var maxContextSize = 32_000;
 
-        var contextSize = CalculateContextSize(thread.Context, model);
+        var contextSize = CalculateContextSize(model, thread.Context);
         if (contextSize < maxContextSize)
         {
             return new NoCompactionNecessary();
         }
 
-        
-
         return new CompactionSucceeded();
-
-
     }
 
-    private static int CalculateContextSize(IReadOnlyList<ContextMessage> context, string model)
+    private static int CalculateContextSize(string model, params IReadOnlyList<ContextMessage> context)
     {
         var index = context.ToList().FindLastIndex(c => c.PromptTokens.HasValue && c.Model == model);
+
         int contextSize = 0;
         if (index != -1 && context[index].Model == model && context[index].PromptTokens is Some<int> promptTokens)
         {
@@ -62,7 +59,7 @@ public sealed class CompactThreadService : ICompactThreadService
             }
             else
             {
-                contextSize += (message.Content.Length + 3) / 4;
+                contextSize += 3 + (message.Content.Length + 3) / 4;
             }
         }
 

@@ -93,15 +93,17 @@ public static class Helper
               .AddChoices(models.Value.Select(m => m.Id).OrderBy(k => k)),
           cancellationToken);
 
+        var sizes = ((int[])[4, 8, 16, 32, 64, 128, 256, 512, 1024, 2 * 1024]).Select(v => 1024 * v).ToList();
+        var defaultSize = 16 * 1024;
 
-        var defaultContextSize = 16 * 1024;
-        var minContextSize = 4 * 1024;
-        var maxContextSize = 100 * 1024 * 1024;
-        var contextSize = await AnsiConsole
-            .PromptAsync(new TextPrompt<int>("Specify or confirm the context size (number of tokens) supported by the model")
-                .DefaultValue(llmOptions?.Endpoint == endpoint && llmOptions?.Model == model && llmOptions.ContextSize >= minContextSize ? llmOptions.ContextSize : defaultContextSize)
-                .Validate(c => c >= minContextSize, $"Must be at least {minContextSize}")
-                .Validate(c => c <= maxContextSize, $"Must not exceed {maxContextSize}"), cancellationToken);
+        var contextSize = await AnsiConsole.PromptAsync(
+             new SelectionPrompt<int>()
+                 .Title("Choose or confirm the model's context size")
+                 .DefaultValue(sizes.FirstOrDefault(size => size == llmOptions?.ContextSize, defaultSize))
+                 .UseConverter(size => ((size < 1024 * 1024) ? $"{size / 1024}K" : $"{size / 1024 / 1024}M") + (size == llmOptions?.ContextSize ? "[bold italic] (currently configured size)[/]" : ""))
+                 .MoreChoicesText($"[grey](Use arrow keys select the context size)[/]")
+                 .AddChoices(sizes),
+             cancellationToken);
 
         return new LlmOptions { Endpoint = endpoint, Key = key, Model = model, ContextSize = contextSize };
     }
