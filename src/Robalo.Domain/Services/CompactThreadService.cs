@@ -129,8 +129,9 @@ public sealed class CompactThreadService : ICompactThreadService
         }
 
         var versionBefore = thread.PersistedVersion.ValueOrFailure;
+        var contextCountBefore = thread.Context.Count;
 
-        using (_synchronizer.Enter(thread.Id, cancellationToken))
+        using (await _synchronizer.Enter(thread.Id, cancellationToken))
         {
             var successOrNotFound = await _repository.RefreshThread(thread, cancellationToken);
             if (successOrNotFound is NotFound)
@@ -146,6 +147,13 @@ public sealed class CompactThreadService : ICompactThreadService
                 return CompactionResult.Failed;
             }
 
+            if (thread.Context.Count < contextCountBefore)
+            {
+                _logger.Error("Thread {ThreadId} got less messages after refresh: {OldContext} -> {NewContext}",
+                  thread.Id, contextCountBefore, thread.Context.Count);
+                return CompactionResult.Failed;
+            }
+
             thread.AddBreakMessage("End of segment", _dateTimeOffsetProvider.UtcNow);
             thread.AddSummaryMessage(
                 response.Content,
@@ -154,13 +162,22 @@ public sealed class CompactThreadService : ICompactThreadService
                 response.Metadata.Model,
                 _dateTimeOffsetProvider.UtcNow);
 
+            recentMessages = [.. recentMessages, .. thread.ExtendedContext.ToList()[versionBefore..]];
+
             foreach (var message in recentMessages)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 thread.AddCopyOfMessage(message, _dateTimeOffsetProvider.UtcNow);
             }
 
-            return CompactionResult.Succeeded;
+            var result = await _repository.SaveThread(thread, cancellationToken);
+            if (result is not Updated)
+            {
+                _logger.Error("Repository returns unexpected response {Response} on saving thread {ThreadId}", result.Value, thread.Id);
+                return CompactionResult.Failed;
+            }
         }
+
+        return CompactionResult.Succeeded;
     }
 }

@@ -147,11 +147,11 @@ public class ThreadsController : ControllerBase
             _ => NotFound()
         };
 
-        Task<Option<int>> AppendEvent(ThreadIdentifier threadId, UserMessageAdded userMessageAdded)
+        async Task<Option<int>> AppendEvent(ThreadIdentifier threadId, UserMessageAdded userMessageAdded)
         {
-            using (_synchronizer.Enter(threadId, cancellationToken))
+            using (await _synchronizer.Enter(threadId, cancellationToken))
             {
-                return _threadRepository.AppendEvent(threadId, userMessageAdded, cancellationToken);
+                return await _threadRepository.AppendEvent(threadId, userMessageAdded, cancellationToken);
             }
         }
     }
