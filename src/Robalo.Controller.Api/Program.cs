@@ -114,6 +114,7 @@ builder.Services.AddTransient<StreamThreadJob>();
 builder.Services.AddTransient<IStreamingProvider<ThreadIdentifier, Message, int>, ThreadStreamingProvider>();
 builder.Services.AddSingleton<IThreadSynchronizer,ThreadSynchronizer>();
 builder.Services.AddTransient<ICompactThreadService,CompactThreadService>();
+builder.Services.AddTransient<ITokenCounter, TokenCounter>();
 
 builder.Services.AddMessageBus(
 configure: messageBus => messageBus
