@@ -32,6 +32,7 @@ using Robalo.Domain.Repositories;
 using Robalo.Domain.Repositories.Sqlite;
 using Robalo.Domain.Services;
 using Robalo.Domain.Streaming;
+using Robalo.Domain.Synchronization;
 using SharpGrip.FluentValidation.AutoValidation.Mvc.Extensions;
 using Spectre.Console;
 
@@ -111,6 +112,8 @@ builder.Services.AddSingleton<IStreamingService<ThreadIdentifier, Message, int>,
 builder.Services.AddSingleton<IStreamThreadHandler, StreamThreadHandler>();
 builder.Services.AddTransient<StreamThreadJob>();
 builder.Services.AddTransient<IStreamingProvider<ThreadIdentifier, Message, int>, ThreadStreamingProvider>();
+builder.Services.AddSingleton<IThreadSynchronizer,ThreadSynchronizer>();
+builder.Services.AddTransient<ICompactThreadService,CompactThreadService>();
 
 builder.Services.AddMessageBus(
 configure: messageBus => messageBus
