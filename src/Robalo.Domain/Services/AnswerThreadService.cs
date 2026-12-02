@@ -6,8 +6,8 @@ using OpenAI.Responses;
 using Robalo.Common.Extensions;
 using Robalo.Common.Models;
 using Robalo.Common.Rop;
-using Robalo.Common.Semaphore;
 using Robalo.Common.Services;
+using Robalo.Common.Sychronization;
 using Robalo.Domain.Clients;
 using Robalo.Domain.Clients.Models;
 using Robalo.Domain.Models;
@@ -103,7 +103,6 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
         _logger.Debug("Acquiring the semaphore for thread {ThreadId}.", threadId);
         using var semaphore = await AcquirerSemaphore(threadId, cancellationToken);
         _logger.Debug("Acquired the semaphore for thread {ThreadId}.", threadId);
-
 
         var thread = threadOrNone.ValueOrFailure;
 

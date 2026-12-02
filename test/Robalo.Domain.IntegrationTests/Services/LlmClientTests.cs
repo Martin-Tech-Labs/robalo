@@ -32,6 +32,7 @@ public class LlmClientTests
         var sut = new LlmClient(Log.Logger, smart.Object);
 
         var result = await sut.GetResponse(new LlmRequest(
+            new ThreadMessage("You are a helpful AI assistant", MessageRole.System),
             new ThreadMessage("Hi there", MessageRole.User),
             new ThreadMessage("Hi!", MessageRole.Assistant),
             new ThreadMessage("How are you?", MessageRole.User)), TestContext.Current.CancellationToken);
@@ -45,7 +46,46 @@ public class LlmClientTests
         llmResponse.Metadata.InputTokens.ValueOrFailure.ShouldBeGreaterThan(0);
         llmResponse.Metadata.OutputTokens.ValueOrFailure.ShouldBeGreaterThan(0);
         llmResponse.Content.ShouldNotBeNullOrEmpty();
+        llmResponse.Metadata.IsCutOff.ShouldBeFalse();
     }
+
+    [Fact]
+    public async Task ShouldReturn_Success_And_Cutoff()
+    {
+        var endpoint = new Uri("http://localhost:11500/v1/");
+        var model = "test-model";
+        var client = new ChatClient(
+          model: model,
+          credential: new ApiKeyCredential("test"),
+          options: new OpenAI.OpenAIClientOptions
+          {
+              Endpoint = endpoint
+          });
+
+        var smart = new Mock<ISmart<ChatClient>>();
+        smart.SetupGet(s => s.Value).Returns(client);
+
+        var sut = new LlmClient(Log.Logger, smart.Object);
+
+        var result = await sut.GetResponse(new LlmRequest(
+            new ThreadMessage("You are a helpful AI assistant", MessageRole.System),
+            new ThreadMessage("Hi there", MessageRole.User),
+            new ThreadMessage("Hi!", MessageRole.Assistant),
+            new ThreadMessage("How are you?", MessageRole.User)) with
+        { TokenLimit = 1 }, TestContext.Current.CancellationToken);
+        result.Value.ShouldBeOfType<LlmResponse>();
+
+        var llmResponse = (LlmResponse)result.Value;
+        llmResponse.Metadata.Endpoint.ShouldBe(endpoint);
+        llmResponse.Metadata.Model.ShouldBe(model);
+        llmResponse.Metadata.InputTokens.HasValue.ShouldBeTrue();
+        llmResponse.Metadata.OutputTokens.HasValue.ShouldBeTrue();
+        llmResponse.Metadata.InputTokens.ValueOrFailure.ShouldBeGreaterThan(0);
+        llmResponse.Metadata.OutputTokens.ValueOrFailure.ShouldBe(1);
+        llmResponse.Content.ShouldNotBeNullOrEmpty();
+        llmResponse.Metadata.IsCutOff.ShouldBeTrue();
+    }
+
 
     [Fact]
     public async Task ShouldReturn_ClientError_OnNotFound()

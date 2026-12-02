@@ -4,7 +4,6 @@ using Microsoft.Extensions.Configuration;
 using Robalo.Common.Extensions;
 using Robalo.Common.Models;
 using Robalo.Common.Rop;
-using Robalo.Common.Semaphore;
 using Robalo.Domain.Repositories;
 
 namespace Robalo.Domain.Configuration;

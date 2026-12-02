@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Robalo.Common.Extensions;
 using Robalo.Common.Models;
-using Robalo.Common.Semaphore;
+using Robalo.Common.Sychronization;
 using Serilog;
 
 namespace Robalo.Common.Streaming;
@@ -50,7 +50,7 @@ public sealed class StreamingService<TStreamId, TEvent, TCheckpoint> : IStreamin
             return;
         }
 
-        using var semaphore = _initSemaphore.Wait(cancellationToken);
+        using var semaphore = await _initSemaphore.Wait(cancellationToken);
 
         if (Volatile.Read(ref _liveCheckpoints) is not null)
         {

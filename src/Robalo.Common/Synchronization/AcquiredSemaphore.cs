@@ -1,4 +1,4 @@
-namespace Robalo.Common.Semaphore;
+namespace Robalo.Common.Sychronization;
 
 public sealed class AcquiredSemaphore(SemaphoreWrapper semaphoreWrapper) : IDisposable
 {
