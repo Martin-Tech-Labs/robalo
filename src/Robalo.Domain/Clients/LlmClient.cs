@@ -34,14 +34,17 @@ public sealed class LlmClient : ILlmClient
 
             var response = await chatClient.CompleteChatAsync(
                 messages: request.Messages.Select(ThreadMessage.ToChatMessage),
-                options: null,
+                options: request.TokenLimit switch
+                {
+                    Some<int> tokenLimit => new ChatCompletionOptions { MaxOutputTokenCount = tokenLimit },
+                    _ => null
+                },
                 cancellationToken: cancellationToken);
 
             stopwatch.Stop();
 
             var text = string.Concat(response.Value.Content.Select(c => c.Text));
             var completion = response.Value;
-
 
             _logger.Information(
                 "LLM response ({ElapsedMilliseconds} ms): FinishReason={FinishReason}, InputTokens={InputTokens}, OutputTokens={OutputTokens}, ContentParts={ContentParts}, TextLength={TextLength}",
@@ -61,7 +64,8 @@ public sealed class LlmClient : ILlmClient
                 Endpoint: chatClient.Endpoint,
                 Model: chatClient.Model,
                 InputTokens: (completion.Usage?.InputTokenCount).SomeIf(v => v > 0),
-                OutputTokens: (completion.Usage?.OutputTokenCount).SomeIf(v => v > 0)));
+                OutputTokens: (completion.Usage?.OutputTokenCount).SomeIf(v => v > 0),
+                IsCutOff: completion.FinishReason is ChatFinishReason.Length or ChatFinishReason.ContentFilter));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

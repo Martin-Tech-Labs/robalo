@@ -3,12 +3,16 @@ using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Robalo.Common.Extensions;
 using Robalo.Common.Models;
 using Robalo.Common.Services;
+using Robalo.Common.Sychronization;
 using Robalo.Controller.Api.Hypermedia;
 using Robalo.Controller.Api.Hypermedia.Resources;
 using Robalo.Controller.Api.Requests;
 using Robalo.Domain.Models;
+using Robalo.Domain.Models.Events;
 using Robalo.Domain.Repositories;
 using Robalo.Domain.Repositories.Sqlite.Dto;
+using Robalo.Domain.Services;
+using Robalo.Domain.Synchronization;
 
 namespace Robalo.Controller.Api.Controllers;
 
@@ -16,11 +20,12 @@ namespace Robalo.Controller.Api.Controllers;
 [Route("")]
 public class ThreadsController : ControllerBase
 {
-    private readonly ILogger _logger;
-    private readonly IThreadRepository _threadRepository;
-    private readonly IDateTimeOffsetProvider _dateTimeOffsetProvider;
-    private readonly ProblemDetailsFactory _problemDetailsFactory;
-    private readonly IHttpContextAccessor _httpContextAccessor;
+    readonly ILogger _logger;
+    readonly IThreadRepository _threadRepository;
+    readonly IDateTimeOffsetProvider _dateTimeOffsetProvider;
+    readonly ProblemDetailsFactory _problemDetailsFactory;
+    readonly IHttpContextAccessor _httpContextAccessor;
+    readonly IThreadSynchronizer _synchronizer;
 
     public const int QueryLimit = 10;
 
@@ -29,13 +34,15 @@ public class ThreadsController : ControllerBase
         IHttpContextAccessor httpContextAccessor,
         IThreadRepository threadRepository,
         ProblemDetailsFactory problemDetailsFactory,
-        IDateTimeOffsetProvider dateTimeOffsetProvider)
+        IDateTimeOffsetProvider dateTimeOffsetProvider,
+        IThreadSynchronizer synchronizer)
     {
         _logger = logger.ForContext(GetType());
         _threadRepository = threadRepository;
         _dateTimeOffsetProvider = dateTimeOffsetProvider;
         _problemDetailsFactory = problemDetailsFactory;
         _httpContextAccessor = httpContextAccessor;
+        _synchronizer = synchronizer;
     }
 
     [HttpPost("threads")]
@@ -132,13 +139,21 @@ public class ThreadsController : ControllerBase
 
         var userMessageAdded = Thread.CreateUserMessageAdded(request.Content!, _dateTimeOffsetProvider.UtcNow);
 
-        var result = await _threadRepository.AppendEvent(threadId, userMessageAdded, cancellationToken);
+        var result = await AppendEvent(threadId, userMessageAdded);
 
         return result switch
         {
             Some<int> messageNumber => _httpContextAccessor.GetMessageResource(Message.FromModel(userMessageAdded, threadId, messageNumber)).AsCreated(),
             _ => NotFound()
         };
+
+        Task<Option<int>> AppendEvent(ThreadIdentifier threadId, UserMessageAdded userMessageAdded)
+        {
+            using (_synchronizer.Enter(threadId, cancellationToken))
+            {
+                return _threadRepository.AppendEvent(threadId, userMessageAdded, cancellationToken);
+            }
+        }
     }
 
     [HttpGet("threads/{id}/messages/query/{cursor}")]

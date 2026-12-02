@@ -4,5 +4,5 @@ namespace Robalo.Domain.Services;
 
 public interface ICompactThreadService
 {
-    Task<CompactionResult> CompactAndRefreshThread(Thread thread, CancellationToken cancellationToken);
+    Task<CompactionResult> CompactThread(Thread thread, CompactionMode compactionMode, CancellationToken cancellationToken);
 }

@@ -14,6 +14,6 @@ int[] array = [1, 2, 3, 4, 5, 6];
 var checkpoint = 1;
 var checkpointAsIndex = checkpoint - 1;
 
-var z = array[(checkpointAsIndex + 1)..^1];
+var z = array[..1];
 
-Console.WriteLine(Math.Ceiling((double)5/4));
+Console.WriteLine(z.Length);

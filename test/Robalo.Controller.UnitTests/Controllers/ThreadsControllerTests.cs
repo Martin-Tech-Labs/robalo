@@ -7,7 +7,9 @@ using Robalo.Common.Extensions;
 using Robalo.Common.Services;
 using Robalo.Controller.Api.Controllers;
 using Robalo.Controller.Api.Hypermedia;
+using Robalo.Domain.Models;
 using Robalo.Domain.Repositories;
+using Robalo.Domain.Synchronization;
 using Serilog;
 
 namespace Robalo.Controller.UnitTests.Controllers;
@@ -20,6 +22,7 @@ public abstract class ThreadsControllerTests
     internal readonly Mock<ProblemDetailsFactory> _problemDetailsFactory = new();
     internal readonly Mock<IHttpContextAccessor> _httpContextAccessor = new();
     internal readonly Mock<HttpContext> _httpContext = new();
+    internal readonly Mock<IThreadSynchronizer> _synchronizer = new();
 
     internal readonly string _scheme;
     internal readonly string _pathBase;
@@ -36,7 +39,8 @@ public abstract class ThreadsControllerTests
             httpContextAccessor: _httpContextAccessor.Object,
             threadRepository: _repository.Object,
             problemDetailsFactory: _problemDetailsFactory.Object,
-            dateTimeOffsetProvider: _dateTimeOffsetProvider.Object);
+            dateTimeOffsetProvider: _dateTimeOffsetProvider.Object,
+            synchronizer: _synchronizer.Object);
 
         _problemDetailsFactory.Setup(
             p => p.CreateProblemDetails(

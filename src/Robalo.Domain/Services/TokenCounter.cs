@@ -3,7 +3,6 @@ using Robalo.Common.Models;
 using Robalo.Domain.Models;
 
 namespace Robalo.Domain.Services;
-
 public sealed class TokenCounter : ITokenCounter
 {
     const double _charactersPerToken = 4;
