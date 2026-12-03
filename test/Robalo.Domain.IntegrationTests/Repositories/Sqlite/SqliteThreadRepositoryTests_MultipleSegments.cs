@@ -157,14 +157,14 @@ public class SqliteThreadRepositoryTests_MultipleSegments : IClassFixture<Databa
         thread2.AddSummaryMessage(summaryContent, summaryReferences, summaryTokens, summaryModel, thread2.ModifiedOn.AddSeconds(1));
         foreach (var msg in thread2.ExtendedContext)
         {
-            thread2.AddCopyOfMessage(msg, thread2.ModifiedOn.AddSeconds(1));
+            thread2.AddCopyOfMessage(msg.MessageId, thread2.ModifiedOn.AddSeconds(1));
         }
 
         await _sut.SaveThread(thread2, TestContext.Current.CancellationToken);
         thread2.AddBreakMessage(_fixture.Create<string>(), thread2.ModifiedOn.AddSeconds(1));
         foreach (var msg in thread2.ExtendedContext)
         {
-            thread2.AddCopyOfMessage(msg, thread2.ModifiedOn.AddSeconds(1));
+            thread2.AddCopyOfMessage(msg.MessageId, thread2.ModifiedOn.AddSeconds(1));
         }
 
         var summaryCopyMessageId = thread2.PendingEvents[1].MessageId;
@@ -216,9 +216,9 @@ public class SqliteThreadRepositoryTests_MultipleSegments : IClassFixture<Databa
         thread.AddBreakMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
         thread.ExtendedContext.ToList().ShouldBeEquivalentTo(contextBeforeBreak);
         thread.AddSummaryMessage(_fixture.Create<string>(), thread.ExtendedContext.Select(c => c.MessageId).ToList(), _fixture.Create<int>(), _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
-        thread.AddCopyOfMessage(thread.ExtendedContext[0], thread.ModifiedOn.AddSeconds(1));
-        thread.AddCopyOfMessage(thread.ExtendedContext[1], thread.ModifiedOn.AddSeconds(1));
-        thread.AddCopyOfMessage(thread.ExtendedContext[2], thread.ModifiedOn.AddSeconds(1));
+        thread.AddCopyOfMessage(thread.ExtendedContext[0].MessageId, thread.ModifiedOn.AddSeconds(1));
+        thread.AddCopyOfMessage(thread.ExtendedContext[1].MessageId, thread.ModifiedOn.AddSeconds(1));
+        thread.AddCopyOfMessage(thread.ExtendedContext[2].MessageId, thread.ModifiedOn.AddSeconds(1));
         thread.AddUserMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
         thread.AddUserMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(2));
         thread.AddAssistantMessage(_fixture.Create<string>(), thread.ExtendedContext[0].MessageId, _fixture.Create<int>(), _fixture.Create<int>(), _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(3));
@@ -230,13 +230,13 @@ public class SqliteThreadRepositoryTests_MultipleSegments : IClassFixture<Databa
         thread.ExtendedContext.ToList().ShouldBeEquivalentTo(contextBeforeBreak);
         foreach (var msg in thread.ExtendedContext)
         {
-            thread.AddCopyOfMessage(msg, thread.ModifiedOn.AddSeconds(1));
+            thread.AddCopyOfMessage(msg.MessageId, thread.ModifiedOn.AddSeconds(1));
         }
         thread.AddSummaryMessage(_fixture.Create<string>(), new List<MessageIdentifier> { thread.ExtendedContext[0].MessageId }, _fixture.Create<int>(), _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
         events.AddRange(thread.PendingEvents);
         await _sut.SaveThread(thread, TestContext.Current.CancellationToken);
         Should.Throw<InvalidOperationException>((() => thread.AddSummaryMessage(_fixture.Create<string>(), contextBeforeBreak.Select(c => c.MessageId).ToList(), _fixture.Create<int>(), _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1))));
-        Should.Throw<InvalidOperationException>((() => thread.AddCopyOfMessage(contextBeforeBreak[0], thread.ModifiedOn.AddSeconds(1))));
+        Should.Throw<InvalidOperationException>((() => thread.AddCopyOfMessage(contextBeforeBreak[0].MessageId, thread.ModifiedOn.AddSeconds(1))));
         Should.Throw<ArgumentException>((() => thread.AddAssistantMessage(_fixture.Create<string>(), contextBeforeBreak[0].MessageId, _fixture.Create<int>(), _fixture.Create<int>(), _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1))));
 
         var thread2 = (await _sut.LoadThread(thread.Id, TestContext.Current.CancellationToken)).ValueOrFailure;

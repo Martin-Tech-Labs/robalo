@@ -3,6 +3,6 @@ using Robalo.Domain.Models;
 
 namespace Robalo.Domain.Synchronization;
 
-public sealed class ThreadSynchronizer : Synchronizer<ThreadIdentifier, CrticialSection>, IThreadSynchronizer
+public sealed class ThreadSynchronizer : Synchronizer<ThreadIdentifier, CriticalSection>, IThreadSynchronizer
 {
 }

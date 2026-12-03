@@ -35,7 +35,7 @@ public class LlmClientTests
             new ThreadMessage("You are a helpful AI assistant", MessageRole.System),
             new ThreadMessage("Hi there", MessageRole.User),
             new ThreadMessage("Hi!", MessageRole.Assistant),
-            new ThreadMessage("How are you?", MessageRole.User)), TestContext.Current.CancellationToken);
+            new ThreadMessage("Just return hi, nothing more", MessageRole.User)), TestContext.Current.CancellationToken);
         result.Value.ShouldBeOfType<LlmResponse>();
 
         var llmResponse = (LlmResponse)result.Value;

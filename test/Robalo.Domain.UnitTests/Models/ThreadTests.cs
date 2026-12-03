@@ -631,4 +631,53 @@ public class ThreadTests
         result.Content.ShouldBe(content);
         result.AddedOn.ShouldBe(_utcNow);
     }
+
+    [Fact]
+    public void GetThreadSnaphot_ShouldReturnSnaphot()
+    {
+        var thread = Thread.NewThread(_utcNow)
+            .AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(1));
+        thread.AddAssistantMessage(_fixture.Create<string>(), thread.Context[0].MessageId, default, default, _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
+        thread.MarkAggregateAsSynchronized();
+
+        var snapshot = thread.GetSnapshot();
+        snapshot.CreatedOn.ShouldBe(thread.CreatedOn);
+        snapshot.ModifiedOn.ShouldBe(thread.ModifiedOn);
+        snapshot.Title.ShouldBe(thread.Title);
+        snapshot.Version.ShouldBe(thread.PersistedVersion.ValueOrFailure);
+        Assert.Equal(snapshot.Context, thread.Context);
+        snapshot.Context.Select(c => c.MessageId).ShouldBeEquivalentTo(thread.Context.Select(c => c.MessageId));
+    }
+
+    [Fact]
+    public void GetThreadSnaphot_ShouldReturnSnapshot_OnEmptyContext()
+    {
+        var thread = Thread.NewThread(_utcNow);
+        thread.MarkAggregateAsSynchronized();
+        var snapshot = thread.GetSnapshot();
+        snapshot.CreatedOn.ShouldBe(thread.CreatedOn);
+        snapshot.ModifiedOn.ShouldBe(thread.ModifiedOn);
+        snapshot.Title.ShouldBe(thread.Title);
+        snapshot.Version.ShouldBe(thread.PersistedVersion.ValueOrFailure);
+        snapshot.Context.ShouldNotBeNull();
+        snapshot.Context.ShouldBeEmpty();
+    }
+
+
+    [Fact]
+    public void GetThreadSnaphot_ShouldThrow_OnNewlyUnsavedThread()
+    {
+        var thread = Thread.NewThread(_utcNow);
+        Should.Throw<InvalidOperationException>(() => thread.GetSnapshot());
+    }
+
+    [Fact]
+    public void GetThreadSnaphot_ShouldThrow_OnPendingChanges()
+    {
+        var thread = Thread.NewThread(_utcNow).AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(1));
+        thread.MarkAggregateAsSynchronized();
+        thread.AddAssistantMessage(_fixture.Create<string>(), thread.Context[0].MessageId, default, default, _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
+
+        Should.Throw<InvalidOperationException>(() => thread.GetSnapshot());
+    }
 }

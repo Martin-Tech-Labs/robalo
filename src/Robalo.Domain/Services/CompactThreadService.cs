@@ -26,8 +26,10 @@ public sealed class CompactThreadService : ICompactThreadService
 
     const double _maxContextSizePercentage = .6;
     const double _targetContextSizePercentage = .1;
+    const double _minSummaryTokensPercentage = .05;
     const double _minContextSizeForCompactionPercentage = .3;
     const double _recentMessagesTokensPercentage = .05;
+    const int _minRecentMessagesCount = 4;
     const double _recentMessagesMaxTokens = double.PositiveInfinity;
 
     static readonly CompositeFormat _compactionPrompt = CompositeFormat.Parse(
@@ -53,17 +55,12 @@ public sealed class CompactThreadService : ICompactThreadService
         _dateTimeOffsetProvider = dateTimeOffsetProvider;
     }
 
-    public async Task<CompactionResult> CompactThread(Thread thread, CompactionMode compactionMode, CancellationToken cancellationToken)
+    public async Task<CompactionResult> CompactThread(ThreadSnaphot threadSnapshot, CompactionMode compactionMode, CancellationToken cancellationToken)
     {
         var modelName = _options.CurrentValue.Model!;
         var modelContextSize = _options.CurrentValue.ContextSize;
 
-        if (!thread.PersistedVersion.HasValue || thread.PersistedVersion != thread.PendingVersion)
-        {
-            throw new InvalidOperationException("Thread must not have pending events");
-        }
-
-        var contextSize = _tokenCounter.GetContextSize(modelName, thread.Context);
+        var contextSize = _tokenCounter.GetContextSize(modelName, threadSnapshot.Context);
         if (contextSize < _maxContextSizePercentage * modelContextSize && compactionMode == CompactionMode.Normal)
         {
             return CompactionResult.Skipped;
@@ -77,16 +74,16 @@ public sealed class CompactThreadService : ICompactThreadService
         List<ContextMessage> recentMessages = new();
         double recentTokens = 0;
         var maxRecentTokens = Math.Min(_recentMessagesTokensPercentage * modelContextSize, _recentMessagesMaxTokens);
-        var lastMessageIndex = thread.Context.Count - 1;
-        for (lastMessageIndex = thread.Context.Count - 1; lastMessageIndex >= 0; lastMessageIndex--)
+        var lastMessageIndex = threadSnapshot.Context.Count - 1;
+        for (lastMessageIndex = threadSnapshot.Context.Count - 1; lastMessageIndex >= 0; lastMessageIndex--)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var tokens = _tokenCounter.GetTokenEstimate(modelName, thread.Context[lastMessageIndex]);
-            if (recentTokens + tokens > maxRecentTokens)
+            var tokens = _tokenCounter.GetTokenEstimate(modelName, threadSnapshot.Context[lastMessageIndex]);
+            if (recentMessages.Count >= _minRecentMessagesCount && recentTokens + tokens > maxRecentTokens)
             {
                 break;
             }
-            recentMessages.Insert(0, thread.Context[lastMessageIndex]);
+            recentMessages.Insert(0, threadSnapshot.Context[lastMessageIndex]);
             recentTokens += tokens;
         }
 
@@ -97,9 +94,9 @@ public sealed class CompactThreadService : ICompactThreadService
         }
 
         var targetSize = _targetContextSizePercentage * modelContextSize;
-        var summaryMaxTokens = targetSize - recentTokens;
+        var summaryMaxTokens = Math.Max(_minSummaryTokensPercentage * modelContextSize, targetSize - recentTokens);
 
-        var summaryMessages = thread.Context.ToList()[..(lastMessageIndex + 1)];
+        var summaryMessages = threadSnapshot.Context.ToList()[..(lastMessageIndex + 1)];
         var summaryMessagesTokens = _tokenCounter.GetContextSize(modelName, summaryMessages);
 
         if (summaryMessagesTokens <= summaryMaxTokens)
@@ -111,63 +108,81 @@ public sealed class CompactThreadService : ICompactThreadService
         var summaryInstruction = string.Format(CultureInfo.InvariantCulture, _compactionPrompt, (int)Math.Ceiling(summaryMaxTokens * .8));
         var summaryPrompt = new ThreadMessage(summaryInstruction, MessageRole.System);
 
-        var messages = thread.Context.ToList()[..(lastMessageIndex + 1)].Select(ThreadMessage.FromContextMessage).ToList();
+        var messages = threadSnapshot.Context.ToList()[..(lastMessageIndex + 1)].Select(ThreadMessage.FromContextMessage).ToList();
         messages.Insert(0, summaryPrompt);
 
         var llmResponse = await _llmClient.GetResponse(new LlmRequest(messages.ToArray()) with { TokenLimit = (int)Math.Floor(summaryMaxTokens) }, cancellationToken);
 
-        if (llmResponse is not LlmResponse response)
+        if (llmResponse is not LlmResponse summaryResponse)
         {
             _logger.Error("LLM returned an error respone {Error}", llmResponse.Value);
             return CompactionResult.Failed;
         }
 
-        if (response.Metadata.IsCutOff)
+        if (summaryResponse.Metadata.IsCutOff)
         {
             _logger.Error("LLM returned an incomplete (cut-off) response");
             return CompactionResult.Failed;
         }
 
-        var versionBefore = thread.PersistedVersion.ValueOrFailure;
-        var contextCountBefore = thread.Context.Count;
 
-        using (await _synchronizer.Enter(thread.Id, cancellationToken))
+        using (await _synchronizer.Enter(threadSnapshot.Id, cancellationToken))
         {
-            var successOrNotFound = await _repository.RefreshThread(thread, cancellationToken);
-            if (successOrNotFound is NotFound)
+            var threadOrNone = await _repository.LoadThread(threadSnapshot.Id, cancellationToken);
+            if (threadOrNone.IsNone)
             {
-                _logger.Warning("Thread {ThreadId} got deleted", thread.Id);
+                _logger.Warning("Thread {ThreadId} got deleted", threadSnapshot.Id);
                 return CompactionResult.Skipped;
             }
 
-            if (thread.PersistedVersion.ValueOrFailure < versionBefore)
+            var thread = threadOrNone.ValueOrFailure;
+
+            if (thread.PersistedVersion.ValueOrFailure < threadSnapshot.Version)
             {
-                _logger.Error("Thread {ThreadId} got unexpected version after refresh: {OldVersion} -> {NewVersion}",
-                    thread.Id, versionBefore, thread.PersistedVersion.ValueOrFailure);
+                _logger.Error("Thread {ThreadId} got unexpected version after load: {OldVersion} -> {NewVersion}",
+                    threadSnapshot.Id, threadSnapshot.Version, thread.PersistedVersion.ValueOrFailure);
                 return CompactionResult.Failed;
             }
 
-            if (thread.Context.Count < contextCountBefore)
+            if (thread.Context.Count < threadSnapshot.Context.Count)
             {
                 _logger.Error("Thread {ThreadId} got less messages after refresh: {OldContext} -> {NewContext}",
-                  thread.Id, contextCountBefore, thread.Context.Count);
+                  threadSnapshot.Id, threadSnapshot.Context.Count, thread.Context.Count);
                 return CompactionResult.Failed;
             }
 
             thread.AddBreakMessage("End of segment", _dateTimeOffsetProvider.UtcNow);
             thread.AddSummaryMessage(
-                response.Content,
+                summaryResponse.Content,
                 summaryMessages.Select(s => s.MessageId).ToArray(),
-                response.Metadata.OutputTokens,
-                response.Metadata.Model,
+                summaryResponse.Metadata.OutputTokens,
+                summaryResponse.Metadata.Model,
                 _dateTimeOffsetProvider.UtcNow);
-
-            recentMessages = [.. recentMessages, .. thread.ExtendedContext.ToList()[versionBefore..]];
 
             foreach (var message in recentMessages)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                thread.AddCopyOfMessage(message, _dateTimeOffsetProvider.UtcNow);
+                thread.AddCopyOfMessage(message.MessageId, _dateTimeOffsetProvider.UtcNow);
+            }
+
+            var newContextSize = _tokenCounter.GetContextSize(modelName, thread.Context);
+
+            if (newContextSize >= contextSize)
+            {
+                _logger.Error("Compaction resulted in a bigger or equal context size (excluding message arrived after compaction started): {OldContextSize} -> {NewContextSize}. Aborting compaction.", contextSize, newContextSize);
+                return CompactionResult.Failed;
+            }
+
+            if (newContextSize >= _maxContextSizePercentage * modelContextSize)
+            {
+                _logger.Error("Compaction resulted in a context size, which still equals or exceeds the threshold for compaction: {OldContextSize} -> {NewContextSize}. Aborting compaction.", contextSize, newContextSize);
+                return CompactionResult.Failed;
+            }
+
+            foreach (var message in thread.ExtendedContext.ToList()[threadSnapshot.Context.Count..])
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                thread.AddCopyOfMessage(message.MessageId, _dateTimeOffsetProvider.UtcNow);
             }
 
             var result = await _repository.SaveThread(thread, cancellationToken);

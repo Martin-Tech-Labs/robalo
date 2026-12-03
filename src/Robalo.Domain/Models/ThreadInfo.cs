@@ -1,6 +1,6 @@
 namespace Robalo.Domain.Models;
 
-public sealed record ThreadInfo(
+public record ThreadInfo(
     ThreadIdentifier Id, 
     string? Title, 
     DateTimeOffset CreatedOn, 
