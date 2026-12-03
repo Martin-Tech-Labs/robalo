@@ -29,6 +29,22 @@ public sealed class Thread : AggregateRoot<Thread>
     Option<MessageIdentifier> _lastUserMessageId = None.Default;
     public bool IsAnswered { private set; get; }
 
+    public ThreadSnaphot GetSnapshot()
+    {
+        if (PendingEvents.Count > 0 || !PersistedVersion.HasValue || PendingVersion != PersistedVersion)
+        {
+            throw new InvalidOperationException("Cannot create a snapshot when there are pending changes. Persist changes with first");
+        }
+
+        return new ThreadSnaphot(
+            Id: Id,
+            Title: Title,
+            CreatedOn: CreatedOn,
+            ModifiedOn: ModifiedOn,
+            Version: PersistedVersion.ValueOrFailure,
+            Context: Context);
+    }
+
     Thread(ThreadIdentifier id, Option<int> persistedVersion, DateTimeOffset createdOn) : base(id, persistedVersion)
     {
         CreatedOn = ModifiedOn = createdOn;
@@ -219,7 +235,7 @@ public sealed class Thread : AggregateRoot<Thread>
         return Apply(CreateUserMessageAdded(content, addedOn));
     }
 
-    public Thread AddCopyOfMessage(ContextMessage message, DateTimeOffset addedOn)
+    public Thread AddCopyOfMessage(MessageIdentifier messageId, DateTimeOffset addedOn)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(addedOn, ModifiedOn);
 
@@ -228,14 +244,18 @@ public sealed class Thread : AggregateRoot<Thread>
             throw new InvalidOperationException("Copying of a message to a new segment after a break is only possible before the thread has been persisted.");
         }
 
-        if (!_extendedContext.Contains(message))
+        var messageOrNone = _extendedContext.Where(m => m.MessageId == messageId).SingleOrNone();
+
+        if (messageOrNone.IsNone)
         {
-            throw new ArgumentException("Invalid message", nameof(message));
+            throw new ArgumentException("Invalid message id", nameof(messageId));
         }
+
+        var message = messageOrNone.ValueOrFailure;
 
         if (_context.Any(c => c.OriginalMessageId == message.OriginalMessageId))
         {
-            throw new ArgumentException("Duplicate message", nameof(message));
+            throw new ArgumentException("Duplicate message", nameof(messageId));
         }
 
         MessageAdded ev = message.Role switch

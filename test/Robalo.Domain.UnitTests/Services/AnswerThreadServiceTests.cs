@@ -100,13 +100,13 @@ public class AnswerThreadServiceTests : IDisposable
         thread.MarkAggregateAsSynchronized();
         thread.AddBreakMessage(_fixture.Create<string>(), _utcNow);
         thread.AddSummaryMessage(_fixture.Create<string>(), thread.ExtendedContext.Select(c => c.MessageId).ToList(), _fixture.Create<int>(), _fixture.Create<string>(), _utcNow);
-        thread.AddCopyOfMessage(thread.ExtendedContext[0], _utcNow);
-        thread.AddCopyOfMessage(thread.ExtendedContext[1], _utcNow);
+        thread.AddCopyOfMessage(thread.ExtendedContext[0].MessageId, _utcNow);
+        thread.AddCopyOfMessage(thread.ExtendedContext[1].MessageId, _utcNow);
         thread.MarkAggregateAsSynchronized();
         thread.AddBreakMessage(_fixture.Create<string>(), _utcNow);
         foreach (var msg in thread.ExtendedContext)
         {
-            thread.AddCopyOfMessage(msg, _utcNow);
+            thread.AddCopyOfMessage(msg.MessageId, _utcNow);
         }
         thread.AddUserMessage(_fixture.Create<string>(), _utcNow);
         thread.MarkAggregateAsSynchronized();

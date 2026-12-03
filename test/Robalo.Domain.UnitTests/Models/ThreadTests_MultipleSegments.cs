@@ -356,7 +356,7 @@ public class ThreadTests_MultipleSegments
         var message = thread.ExtendedContext[0];
         thread.MarkAggregateAsSynchronized();
 
-        Should.Throw<InvalidOperationException>(() => thread.AddCopyOfMessage(message, _utcNow));
+        Should.Throw<InvalidOperationException>(() => thread.AddCopyOfMessage(message.MessageId, _utcNow));
     }
 
     [Fact]
@@ -367,7 +367,7 @@ public class ThreadTests_MultipleSegments
         thread.AddBreakMessage(_fixture.Create<string>(), _utcNow);
         var message = thread.ExtendedContext[0];
 
-        Should.Throw<ArgumentOutOfRangeException>(() => thread.AddCopyOfMessage(message, _utcNow.AddSeconds(-1)));
+        Should.Throw<ArgumentOutOfRangeException>(() => thread.AddCopyOfMessage(message.MessageId, _utcNow.AddSeconds(-1)));
     }
 
     [Fact]
@@ -377,7 +377,7 @@ public class ThreadTests_MultipleSegments
         thread.MarkAggregateAsSynchronized();
         thread.AddBreakMessage(_fixture.Create<string>(), _utcNow);
 
-        Should.Throw<ArgumentException>(() => thread.AddCopyOfMessage(_fixture.Create<ContextMessage>(), _utcNow.AddSeconds(1)));
+        Should.Throw<ArgumentException>(() => thread.AddCopyOfMessage(MessageIdentifier.NewIdentifier(), _utcNow.AddSeconds(1)));
     }
 
     [Fact]
@@ -387,8 +387,8 @@ public class ThreadTests_MultipleSegments
         thread.MarkAggregateAsSynchronized();
         thread.AddBreakMessage(_fixture.Create<string>(), _utcNow);
 
-        thread.AddCopyOfMessage(thread.ExtendedContext[0], _utcNow.AddSeconds(1));
-        Should.Throw<ArgumentException>(() => thread.AddCopyOfMessage(thread.ExtendedContext[0], _utcNow.AddSeconds(2)));
+        thread.AddCopyOfMessage(thread.ExtendedContext[0].MessageId, _utcNow.AddSeconds(1));
+        Should.Throw<ArgumentException>(() => thread.AddCopyOfMessage(thread.ExtendedContext[0].MessageId, _utcNow.AddSeconds(2)));
     }
 
     [Fact]
@@ -401,7 +401,7 @@ public class ThreadTests_MultipleSegments
         var originalMessageId = thread.PendingEvents[^1].MessageId;
         thread.MarkAggregateAsSynchronized();
         thread.AddBreakMessage(_fixture.Create<string>(), _utcNow.AddSeconds(1));
-        thread.AddCopyOfMessage(thread.ExtendedContext[0], _utcNow.AddSeconds(2));
+        thread.AddCopyOfMessage(thread.ExtendedContext[0].MessageId, _utcNow.AddSeconds(2));
         thread.Context.Count.ShouldBe(1);
         var messageId = thread.PendingEvents[^1].MessageId;
         thread.Context[0].MessageId.ShouldNotBe(thread.Context[0].OriginalMessageId);
@@ -427,7 +427,7 @@ public class ThreadTests_MultipleSegments
 
         thread2.AddBreakMessage(_fixture.Create<string>(), thread2.ModifiedOn.AddSeconds(1));
         thread2.IsAnswered.ShouldBeTrue();
-        thread2.AddCopyOfMessage(thread2.ExtendedContext.Single(), thread2.ModifiedOn.AddSeconds(1));
+        thread2.AddCopyOfMessage(thread2.ExtendedContext.Single().MessageId, thread2.ModifiedOn.AddSeconds(1));
         thread2.IsAnswered.ShouldBeFalse();
         thread2.Context.Single().Role.ShouldBe(MessageRole.User);
         thread2.Context.Single().Content.ShouldBe(content);
@@ -449,7 +449,7 @@ public class ThreadTests_MultipleSegments
         var originalMessageId = thread.PendingEvents[^1].MessageId;
         thread.MarkAggregateAsSynchronized();
         thread.AddBreakMessage(_fixture.Create<string>(), _utcNow.AddSeconds(2));
-        thread.AddCopyOfMessage(thread.ExtendedContext[1], _utcNow.AddSeconds(3));
+        thread.AddCopyOfMessage(thread.ExtendedContext[1].MessageId, _utcNow.AddSeconds(3));
         thread.Context.Count.ShouldBe(1);
         var messageId = thread.PendingEvents[^1].MessageId;
         thread.Context[0].MessageId.ShouldNotBe(originalMessageId);
@@ -483,7 +483,7 @@ public class ThreadTests_MultipleSegments
 
         thread2.AddBreakMessage(_fixture.Create<string>(), thread2.ModifiedOn.AddSeconds(1));
         thread2.IsAnswered.ShouldBeTrue();
-        thread2.AddCopyOfMessage(thread2.ExtendedContext.Single(), thread2.ModifiedOn.AddSeconds(1));
+        thread2.AddCopyOfMessage(thread2.ExtendedContext.Single().MessageId, thread2.ModifiedOn.AddSeconds(1));
         thread2.IsAnswered.ShouldBeTrue();
         thread2.Context.Single().Role.ShouldBe(MessageRole.Assistant);
         thread2.Context.Single().Content.ShouldBe(content);
@@ -512,7 +512,7 @@ public class ThreadTests_MultipleSegments
         events.AddRange(thread.PendingEvents);
         thread.MarkAggregateAsSynchronized();
         thread.AddBreakMessage(_fixture.Create<string>(), _utcNow.AddSeconds(6));
-        thread.AddCopyOfMessage(thread.ExtendedContext.Single(), _utcNow.AddSeconds(7));
+        thread.AddCopyOfMessage(thread.ExtendedContext.Single().MessageId, _utcNow.AddSeconds(7));
         thread.Context.Count.ShouldBe(1);
         var messageId = thread.PendingEvents[^1].MessageId;
         thread.Context[0].MessageId.ShouldNotBe(originalMessageId);
@@ -546,7 +546,7 @@ public class ThreadTests_MultipleSegments
 
         thread2.AddBreakMessage(_fixture.Create<string>(), thread2.ModifiedOn.AddSeconds(1));
         thread2.IsAnswered.ShouldBeTrue();
-        thread2.AddCopyOfMessage(thread2.ExtendedContext.Single(), thread2.ModifiedOn.AddSeconds(1));
+        thread2.AddCopyOfMessage(thread2.ExtendedContext.Single().MessageId, thread2.ModifiedOn.AddSeconds(1));
         thread2.IsAnswered.ShouldBeTrue();
         thread2.Context.Single().Role.ShouldBe(MessageRole.Summary);
         thread2.Context.Single().Content.ShouldBe(content);
@@ -595,16 +595,16 @@ public class ThreadTests_MultipleSegments
         thread.AddBreakMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
 
         thread.IsAnswered.ShouldBeTrue();
-        thread.AddCopyOfMessage(thread.ExtendedContext[0], thread.ModifiedOn.AddSeconds(1));
+        thread.AddCopyOfMessage(thread.ExtendedContext[0].MessageId, thread.ModifiedOn.AddSeconds(1));
         var uc1 = thread.PendingEvents[^1].MessageId;
         thread.IsAnswered.ShouldBeFalse();
         thread.AddSummaryMessage(_fixture.Create<string>(), thread.ExtendedContext.Select(e => e.MessageId).ToList(), _fixture.Create<int>(), _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
         var s1 = thread.PendingEvents[^1].MessageId;
         thread.IsAnswered.ShouldBeFalse();
-        thread.AddCopyOfMessage(thread.ExtendedContext[1], thread.ModifiedOn.AddSeconds(1));
+        thread.AddCopyOfMessage(thread.ExtendedContext[1].MessageId, thread.ModifiedOn.AddSeconds(1));
         var ac1 = thread.PendingEvents[^1].MessageId;
         thread.IsAnswered.ShouldBeTrue();
-        thread.AddCopyOfMessage(thread.ExtendedContext[^1], thread.ModifiedOn.AddSeconds(1));
+        thread.AddCopyOfMessage(thread.ExtendedContext[^1].MessageId, thread.ModifiedOn.AddSeconds(1));
         var uc2 = thread.PendingEvents[^1].MessageId;
         thread.IsAnswered.ShouldBeFalse();
         thread.AddSummaryMessage(_fixture.Create<string>(), thread.ExtendedContext.Select(e => e.MessageId).ToList(), _fixture.Create<int>(), _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
@@ -620,9 +620,9 @@ public class ThreadTests_MultipleSegments
         Assert.Equivalent(thread, thread2);
         thread2.Context.Select(c => c.MessageId).ShouldBe(thread.Context.Select(c => c.MessageId));
         thread.AddBreakMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
-        thread.AddCopyOfMessage(thread.ExtendedContext.Single(m => m.MessageId == uc1), thread.ModifiedOn.AddSeconds(1));
+        thread.AddCopyOfMessage(thread.ExtendedContext.Single(m => m.MessageId == uc1).MessageId, thread.ModifiedOn.AddSeconds(1));
         thread.IsAnswered.ShouldBeFalse();
-        thread.AddCopyOfMessage(thread.ExtendedContext.Single(m => m.MessageId == ac1), thread.ModifiedOn.AddSeconds(1));
+        thread.AddCopyOfMessage(thread.ExtendedContext.Single(m => m.MessageId == ac1).MessageId, thread.ModifiedOn.AddSeconds(1));
         thread.IsAnswered.ShouldBeTrue();
     }
 
