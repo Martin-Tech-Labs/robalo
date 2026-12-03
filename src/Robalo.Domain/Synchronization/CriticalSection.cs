@@ -1,6 +1,7 @@
 namespace Robalo.Domain.Synchronization;
 
-public enum CrticialSection
+public enum CriticalSection
 {
+    Answer,
     Compaction
 };

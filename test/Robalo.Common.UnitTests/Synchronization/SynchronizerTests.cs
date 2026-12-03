@@ -3,7 +3,7 @@ using Robalo.Common.Sychronization;
 
 namespace Robalo.Common.UnitTests.Synchronization;
 
-public class SynchronizerTest : IDisposable
+public class SynchronizerTests : IDisposable
 {
     readonly Fixture _fixture = new();
     readonly Synchronizer<int, string> _sut = new();
