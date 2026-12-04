@@ -24,17 +24,17 @@ public sealed class CompactionService : ICompactionService
     readonly IThreadRepository _repository;
     readonly IDateTimeOffsetProvider _dateTimeOffsetProvider;
 
-    const double _maxContextSizePercentage = .6;
+    const double _normalContextSizeThreshold = .6;
     const double _targetContextSizePercentage = .1;
     const double _minSummaryTokensPercentage = .05;
-    const double _minContextSizeForCompactionPercentage = .3;
+    const double _preemptiveContextSizeThreshold = .3;
     const double _recentMessagesTokensPercentage = .05;
     const int _minRecentMessagesCount = 4;
     const double _recentMessagesMaxTokens = double.PositiveInfinity;
 
     static readonly CompositeFormat _compactionPrompt = CompositeFormat.Parse(
     """
-    Summarize this conversation so another assistant can pick up where it left off. Preserve the goals and constraints, decisions and their reasons, completed work and outcomes, and unresolved requests. Keep exact names, ids, paths, and error messages when they matter. Fold any previous summary into one up-to-date account. Return only the summary. Keep the summary to about {0} tokens.
+    Summarize this conversation above so another assistant can pick up where it left off. Preserve the goals and constraints, decisions and their reasons, completed work and outcomes, and unresolved requests. Keep exact names, ids, paths, and error messages when they matter. Fold any previous summary into one up-to-date account. Start your reply with "Goal" and keep to max {0} characters.
     """);
 
     public CompactionService(
@@ -61,12 +61,12 @@ public sealed class CompactionService : ICompactionService
         var modelContextSize = _options.CurrentValue.ContextSize;
 
         var contextSize = _tokenCounter.GetContextSize(modelName, threadSnapshot.Context);
-        if (contextSize < _maxContextSizePercentage * modelContextSize && compactionMode == CompactionMode.Normal)
+        if (contextSize < _normalContextSizeThreshold * modelContextSize && compactionMode == CompactionMode.Normal)
         {
             return CompactionResult.Skipped;
         }
 
-        if (contextSize < _minContextSizeForCompactionPercentage * modelContextSize && compactionMode == CompactionMode.Preemptive)
+        if (contextSize < _preemptiveContextSizeThreshold * modelContextSize && compactionMode == CompactionMode.Preemptive)
         {
             return CompactionResult.Skipped;
         }
@@ -105,11 +105,11 @@ public sealed class CompactionService : ICompactionService
             return CompactionResult.Skipped;
         }
 
-        var summaryInstruction = string.Format(CultureInfo.InvariantCulture, _compactionPrompt, (int)Math.Ceiling(summaryMaxTokens * .8));
-        var summaryPrompt = new ThreadMessage(summaryInstruction, MessageRole.System);
+        var summaryInstruction = string.Format(CultureInfo.InvariantCulture, _compactionPrompt, (int)Math.Ceiling(summaryMaxTokens * .8 * 4));
+        var summaryPrompt = new ThreadMessage(summaryInstruction, MessageRole.User);
 
         var messages = threadSnapshot.Context.ToList()[..(lastMessageIndex + 1)].Select(ThreadMessage.FromContextMessage).ToList();
-        messages.Insert(0, summaryPrompt);
+        messages.Add(summaryPrompt);
 
         var llmResponse = await _llmClient.GetResponse(new LlmRequest(messages.ToArray()) with { TokenLimit = (int)Math.Floor(summaryMaxTokens) }, cancellationToken);
 
@@ -124,7 +124,6 @@ public sealed class CompactionService : ICompactionService
             _logger.Error("LLM returned an incomplete (cut-off) response");
             return CompactionResult.Failed;
         }
-
 
         using (await _synchronizer.Enter(threadSnapshot.Id, cancellationToken))
         {
@@ -175,7 +174,7 @@ public sealed class CompactionService : ICompactionService
                 return CompactionResult.Failed;
             }
 
-            if (newContextSize >= _maxContextSizePercentage * modelContextSize)
+            if (newContextSize >= _normalContextSizeThreshold * modelContextSize)
             {
                 _logger.Error("Compaction resulted in a context size, which still equals or exceeds the threshold for compaction: {OldContextSize} -> {NewContextSize}. Aborting compaction.", contextSize, newContextSize);
                 return CompactionResult.Failed;
