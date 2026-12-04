@@ -17,7 +17,7 @@ public static class Helper
         {
             endpointChoices.Add($"Currently configured endpoint ({llmOptions.Endpoint})", llmOptions.Endpoint!);
         }
-        endpointChoices["Ollama locally (http://localhost:11500/v1/)"] = new("http://localhost:11500/v1/");
+        endpointChoices["Ollama locally (http://localhost:11434/v1/)"] = new("http://localhost:11434/v1/");
         endpointChoices["OpenAI (https://api.openai.com/v1/)"] = new("https://api.openai.com/v1/");
         endpointChoices["Anthropic (https://api.anthropic.com/v1)"] = new("https://api.anthropic.com/v1");
 

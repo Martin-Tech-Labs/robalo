@@ -34,7 +34,7 @@ public sealed class CompactionService : ICompactionService
 
     static readonly CompositeFormat _compactionPrompt = CompositeFormat.Parse(
     """
-    Summarize this conversation so another assistant can pick up where it left off. Preserve the goals and constraints, decisions and their reasons, completed work and outcomes, and unresolved requests. Keep exact names, ids, paths, and error messages when they matter. Fold any previous summary into one up-to-date account. Return only the summary. Keep the summary to about {0} tokens.
+    Summarize this conversation above so another assistant can pick up where it left off. Preserve the goals and constraints, decisions and their reasons, completed work and outcomes, and unresolved requests. Keep exact names, ids, paths, and error messages when they matter. Fold any previous summary into one up-to-date account. Start your reply with "Goal" and keep to max {0} characters.
     """);
 
     public CompactionService(
@@ -105,11 +105,11 @@ public sealed class CompactionService : ICompactionService
             return CompactionResult.Skipped;
         }
 
-        var summaryInstruction = string.Format(CultureInfo.InvariantCulture, _compactionPrompt, (int)Math.Ceiling(summaryMaxTokens * .8));
-        var summaryPrompt = new ThreadMessage(summaryInstruction, MessageRole.System);
+        var summaryInstruction = string.Format(CultureInfo.InvariantCulture, _compactionPrompt, (int)Math.Ceiling(summaryMaxTokens * .8 * 4));
+        var summaryPrompt = new ThreadMessage(summaryInstruction, MessageRole.User);
 
         var messages = threadSnapshot.Context.ToList()[..(lastMessageIndex + 1)].Select(ThreadMessage.FromContextMessage).ToList();
-        messages.Insert(0, summaryPrompt);
+        messages.Add(summaryPrompt);
 
         var llmResponse = await _llmClient.GetResponse(new LlmRequest(messages.ToArray()) with { TokenLimit = (int)Math.Floor(summaryMaxTokens) }, cancellationToken);
 
@@ -124,7 +124,6 @@ public sealed class CompactionService : ICompactionService
             _logger.Error("LLM returned an incomplete (cut-off) response");
             return CompactionResult.Failed;
         }
-
 
         using (await _synchronizer.Enter(threadSnapshot.Id, cancellationToken))
         {
