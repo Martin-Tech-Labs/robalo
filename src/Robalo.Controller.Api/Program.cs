@@ -113,7 +113,7 @@ builder.Services.AddSingleton<IStreamThreadHandler, StreamThreadHandler>();
 builder.Services.AddTransient<StreamThreadJob>();
 builder.Services.AddTransient<IStreamingProvider<ThreadIdentifier, Message, int>, ThreadStreamingProvider>();
 builder.Services.AddSingleton<IThreadSynchronizer,ThreadSynchronizer>();
-builder.Services.AddTransient<ICompactThreadService,CompactThreadService>();
+builder.Services.AddTransient<ICompactionService,CompactionService>();
 builder.Services.AddTransient<ITokenCounter, TokenCounter>();
 
 builder.Services.AddMessageBus(

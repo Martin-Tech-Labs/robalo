@@ -17,6 +17,7 @@ public class AnswerThreadServiceTests : IDisposable
     readonly Mock<ILlmClient> _llmClient = new();
     readonly Mock<IThreadRepository> _repository = new();
     readonly Mock<IDateTimeOffsetProvider> _datetimeOffsetProvider = new();
+    readonly Mock<ICompactionService> _compactionService = new();
     readonly Fixture _fixture = new();
     readonly DateTimeOffset _utcNow;
     LlmResponse _llmResponse;
@@ -25,7 +26,13 @@ public class AnswerThreadServiceTests : IDisposable
 
     public AnswerThreadServiceTests()
     {
-        _sut = new AnswerThreadService(Log.Logger, _llmClient.Object, _repository.Object, _datetimeOffsetProvider.Object);
+        _sut = new AnswerThreadService(
+            Log.Logger,
+            _llmClient.Object,
+            _repository.Object,
+            _datetimeOffsetProvider.Object,
+            _compactionService.Object);
+
         _utcNow = _fixture.Create<DateTimeOffset>();
         _datetimeOffsetProvider.SetupGet(d => d.UtcNow).Returns(_utcNow);
         _llmResponse = _fixture.Create<LlmResponse>();
@@ -37,6 +44,10 @@ public class AnswerThreadServiceTests : IDisposable
         _repository
             .Setup(r => r.AppendEvent(It.IsAny<ThreadIdentifier>(), It.IsAny<AssistantMessageAdded>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(_messageNumber);
+
+        _compactionService
+            .Setup(s => s.CompactThread(It.IsAny<ThreadSnaphot>(), CompactionMode.Normal, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CompactionResult.Skipped);
     }
 
     [Fact]
@@ -49,6 +60,64 @@ public class AnswerThreadServiceTests : IDisposable
 
         var result = await _sut.Answer(threadId, TestContext.Current.CancellationToken);
         result.Value.ShouldBeOfType<Success>();
+
+        _compactionService.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Answer_ShouldSkipProcessing_IfCompactionSucceeded()
+    {
+        _compactionService
+            .Setup(s => s.CompactThread(It.IsAny<ThreadSnaphot>(), CompactionMode.Normal, TestContext.Current.CancellationToken))
+            .ReturnsAsync(CompactionResult.Succeeded);
+
+        var thread = Thread.NewThread(_utcNow.AddSeconds(-4));
+        thread.AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(-3))
+            .AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(-2))
+            .AddAssistantMessage(_fixture.Create<string>(), thread.Context[0].MessageId, _fixture.Create<int>(), _fixture.Create<int>(), _fixture.Create<string>(), _utcNow.AddSeconds(-1));
+
+        thread.MarkAggregateAsSynchronized();
+
+        _repository
+            .Setup(r => r.LoadThread(thread.Id, TestContext.Current.CancellationToken))
+            .ReturnsAsync(thread);
+
+        var result = await _sut.Answer(thread.Id, TestContext.Current.CancellationToken);
+
+        result.Value.ShouldBeOfType<Success>();
+        _llmClient.VerifyNoOtherCalls();
+
+        _repository.Verify(r => r.LoadThread(thread.Id, TestContext.Current.CancellationToken), Times.Once());
+        _repository.Verify(r => r.RefreshThread(thread, TestContext.Current.CancellationToken), Times.Once());
+        _repository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Answer_ShouldSkipProcessing_IfCompactionFailed()
+    {
+        _compactionService
+            .Setup(s => s.CompactThread(It.IsAny<ThreadSnaphot>(), CompactionMode.Normal, TestContext.Current.CancellationToken))
+            .ReturnsAsync(CompactionResult.Failed);
+
+        var thread = Thread.NewThread(_utcNow.AddSeconds(-4));
+        thread.AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(-3))
+            .AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(-2))
+            .AddAssistantMessage(_fixture.Create<string>(), thread.Context[0].MessageId, _fixture.Create<int>(), _fixture.Create<int>(), _fixture.Create<string>(), _utcNow.AddSeconds(-1));
+
+        thread.MarkAggregateAsSynchronized();
+
+        _repository
+            .Setup(r => r.LoadThread(thread.Id, TestContext.Current.CancellationToken))
+            .ReturnsAsync(thread);
+
+        var result = await _sut.Answer(thread.Id, TestContext.Current.CancellationToken);
+
+        result.Value.ShouldBeOfType<Failure>();
+        _llmClient.VerifyNoOtherCalls();
+
+        _repository.Verify(r => r.LoadThread(thread.Id, TestContext.Current.CancellationToken), Times.Once());
+        _repository.Verify(r => r.RefreshThread(thread, TestContext.Current.CancellationToken), Times.Once());
+        _repository.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -60,6 +129,8 @@ public class AnswerThreadServiceTests : IDisposable
             .AddAssistantMessage(_fixture.Create<string>(), thread.Context[0].MessageId, _fixture.Create<int>(), _fixture.Create<int>(), _fixture.Create<string>(), _utcNow.AddSeconds(-1));
 
         thread.MarkAggregateAsSynchronized();
+
+        var contextCount = thread.Context.Count;
 
         _repository
             .Setup(r => r.LoadThread(thread.Id, TestContext.Current.CancellationToken))
@@ -89,6 +160,9 @@ public class AnswerThreadServiceTests : IDisposable
             TestContext.Current.CancellationToken), Times.Once());
 
         _repository.Verify(r => r.RefreshThread(thread, TestContext.Current.CancellationToken), Times.Once());
+
+        _compactionService
+            .Verify(c => c.CompactThread(It.Is<ThreadSnaphot>(s => s.Id == thread.Id && s.Context.Count == contextCount), CompactionMode.Normal, TestContext.Current.CancellationToken), Times.Once());
     }
 
     [Fact]
@@ -141,6 +215,9 @@ public class AnswerThreadServiceTests : IDisposable
             TestContext.Current.CancellationToken), Times.Once());
 
         _repository.Verify(r => r.RefreshThread(thread, TestContext.Current.CancellationToken), Times.Once());
+
+        _compactionService
+            .Verify(c => c.CompactThread(It.Is<ThreadSnaphot>(s => s.Id == thread.Id), CompactionMode.Normal, TestContext.Current.CancellationToken), Times.Once());
     }
 
     [Fact]
@@ -174,6 +251,9 @@ public class AnswerThreadServiceTests : IDisposable
             && l.RepliedToMessageId == thread.Context[1].MessageId
             && l.MessageId != l.RepliedToMessageId),
             TestContext.Current.CancellationToken), Times.Once());
+
+        _compactionService
+            .Verify(c => c.CompactThread(It.Is<ThreadSnaphot>(s => s.Id == thread.Id), CompactionMode.Normal, TestContext.Current.CancellationToken), Times.Once());
     }
 
     [Fact]
@@ -201,6 +281,8 @@ public class AnswerThreadServiceTests : IDisposable
         _repository.Verify(r => r.LoadThread(thread.Id, TestContext.Current.CancellationToken), Times.Once());
         _repository.Verify(r => r.RefreshThread(thread, TestContext.Current.CancellationToken), Times.Once());
         _repository.VerifyNoOtherCalls();
+
+        _compactionService.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -208,9 +290,10 @@ public class AnswerThreadServiceTests : IDisposable
     {
         var thread = Thread.NewThread(_utcNow.AddSeconds(-4))
             .AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(-2));
-        thread.MarkAggregateAsSynchronized();
 
         thread.AddAssistantMessage(_fixture.Create<string>(), thread.Context.Single().MessageId, _fixture.Create<int>(), _fixture.Create<int>(), _fixture.Create<string>(), _utcNow);
+        thread.MarkAggregateAsSynchronized();
+
         thread.IsAnswered.ShouldBeTrue();
 
         _repository
@@ -226,6 +309,9 @@ public class AnswerThreadServiceTests : IDisposable
         _repository.Verify(r => r.LoadThread(thread.Id, TestContext.Current.CancellationToken), Times.Once());
         _repository.Verify(r => r.RefreshThread(thread, TestContext.Current.CancellationToken), Times.Once());
         _repository.VerifyNoOtherCalls();
+
+        _compactionService
+            .Verify(c => c.CompactThread(It.Is<ThreadSnaphot>(s => s.Id == thread.Id), CompactionMode.Normal, TestContext.Current.CancellationToken), Times.Once());
     }
 
     [Fact]
@@ -234,8 +320,8 @@ public class AnswerThreadServiceTests : IDisposable
         var thread = Thread.NewThread(_utcNow.AddSeconds(-4))
             .AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(-2));
         thread.MarkAggregateAsSynchronized();
-
         thread.IsAnswered.ShouldBeFalse();
+
 
         _repository
             .Setup(r => r.LoadThread(thread.Id, TestContext.Current.CancellationToken))
@@ -244,7 +330,14 @@ public class AnswerThreadServiceTests : IDisposable
         _repository
             .Setup(r => r.RefreshThread(thread, TestContext.Current.CancellationToken))
             .ReturnsAsync(new Success())
-            .Callback(() => thread.AddAssistantMessage(_fixture.Create<string>(), thread.Context.Single().MessageId, _fixture.Create<int>(), _fixture.Create<int>(), _fixture.Create<string>(), _utcNow));
+            .Callback(() =>
+            {
+                thread.AddAssistantMessage(_fixture.Create<string>(), thread.Context.Single().MessageId, _fixture.Create<int>(), _fixture.Create<int>(), _fixture.Create<string>(), _utcNow);
+                thread.MarkAggregateAsSynchronized();
+            });
+
+        var contextCount = thread.Context.Count + 1;
+
 
         var result = await _sut.Answer(thread.Id, TestContext.Current.CancellationToken);
 
@@ -255,6 +348,9 @@ public class AnswerThreadServiceTests : IDisposable
         _repository.Verify(r => r.LoadThread(thread.Id, TestContext.Current.CancellationToken), Times.Once());
         _repository.Verify(r => r.RefreshThread(thread, TestContext.Current.CancellationToken), Times.Once());
         _repository.VerifyNoOtherCalls();
+
+        _compactionService
+            .Verify(c => c.CompactThread(It.Is<ThreadSnaphot>(s => s.Id == thread.Id && s.Context.Count == contextCount), CompactionMode.Normal, TestContext.Current.CancellationToken), Times.Once());
     }
 
     [Theory]

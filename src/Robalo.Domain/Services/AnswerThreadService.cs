@@ -22,6 +22,7 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
     readonly ILlmClient _llmClient;
     readonly IThreadRepository _repository;
     readonly IDateTimeOffsetProvider _dateTimeOffSetProvider;
+    readonly ICompactionService _compactionService;
 
     readonly Lock _lockSemaphors = new();
     readonly SemaphoreWrapper _semaphoreThreads = new SemaphoreWrapper(new SemaphoreSlim(1, 1));
@@ -32,12 +33,14 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
         ILogger logger,
         ILlmClient llmClient,
         IThreadRepository threadRepository,
-        IDateTimeOffsetProvider dateTimeOffsetProvider)
+        IDateTimeOffsetProvider dateTimeOffsetProvider,
+        ICompactionService compactionService)
     {
         _logger = logger.ForContext(GetType());
         _llmClient = llmClient;
         _repository = threadRepository;
         _dateTimeOffSetProvider = dateTimeOffsetProvider;
+        _compactionService = compactionService;
     }
 
     async Task<Option<Thread>> GetThread(ThreadIdentifier threadId, CancellationToken cancellationToken)
@@ -107,6 +110,7 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
         var thread = threadOrNone.ValueOrFailure;
 
         return await RefreshThread(thread)
+            .Bind(RunCompaction)
             .Bind(CheckIsAnswered)
             .Bind(GetLlmResponse)
             .Map(CheckLlmResponse)
@@ -136,6 +140,25 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
 
             _logger.Debug("Refreshed thread {ThreadId}: Version {OldVersion} -> {NewVersion}", threadId, versionBefore, thread.PersistedVersion.ValueOrFailure);
 
+            return thread;
+        }
+
+        async Task<Result<Thread, SuccessOrFailure>> RunCompaction(Thread thread)
+        {
+            var result = await _compactionService.CompactThread(thread.GetSnapshot(), CompactionMode.Normal, cancellationToken);
+
+            if(result is CompactionFailed)
+            {
+                _logger.Error("Compaction of thread {ThreadId} failed", thread.Id);
+                return SuccessOrFailure.AsFailure();
+            }
+            if(result is CompactionSucceeded)
+            {
+                _logger.Information("Thread {ThreadId} has been successfully compacted", thread.Id);
+                return SuccessOrFailure.AsSuccess();
+            }
+
+            _logger.Debug("No compaction is necessary for Thread {ThreadId}", thread.Id);
             return thread;
         }
 
