@@ -42,7 +42,7 @@ public sealed class Thread : AggregateRoot<Thread>
             CreatedOn: CreatedOn,
             ModifiedOn: ModifiedOn,
             Version: PersistedVersion.ValueOrFailure,
-            Context: Context);
+            Context: Context.ToArray());
     }
 
     Thread(ThreadIdentifier id, Option<int> persistedVersion, DateTimeOffset createdOn) : base(id, persistedVersion)

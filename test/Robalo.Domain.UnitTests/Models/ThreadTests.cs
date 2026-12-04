@@ -633,12 +633,14 @@ public class ThreadTests
     }
 
     [Fact]
-    public void GetThreadSnaphot_ShouldReturnSnaphot()
+    public void GetThreadSnaphot_ShouldReturnSnaphot_WhichIsReadOnly()
     {
         var thread = Thread.NewThread(_utcNow)
             .AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(1));
         thread.AddAssistantMessage(_fixture.Create<string>(), thread.Context[0].MessageId, default, default, _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
         thread.MarkAggregateAsSynchronized();
+
+        var snapshotContext = thread.Context.ToArray();
 
         var snapshot = thread.GetSnapshot();
         snapshot.CreatedOn.ShouldBe(thread.CreatedOn);
@@ -646,7 +648,8 @@ public class ThreadTests
         snapshot.Title.ShouldBe(thread.Title);
         snapshot.Version.ShouldBe(thread.PersistedVersion.ValueOrFailure);
         Assert.Equal(snapshot.Context, thread.Context);
-        snapshot.Context.Select(c => c.MessageId).ShouldBeEquivalentTo(thread.Context.Select(c => c.MessageId));
+        thread.AddUserMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
+        snapshot.Context.Select(c => c.MessageId).ShouldBeEquivalentTo(snapshotContext.Select(c => c.MessageId));
     }
 
     [Fact]

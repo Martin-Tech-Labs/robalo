@@ -14,7 +14,7 @@ using Robalo.Domain.Synchronization;
 
 namespace Robalo.Domain.Services;
 
-public sealed class CompactThreadService : ICompactThreadService
+public sealed class CompactionService : ICompactionService
 {
     readonly ILogger _logger;
     readonly ILlmClient _llmClient;
@@ -37,7 +37,7 @@ public sealed class CompactThreadService : ICompactThreadService
     Summarize this conversation so another assistant can pick up where it left off. Preserve the goals and constraints, decisions and their reasons, completed work and outcomes, and unresolved requests. Keep exact names, ids, paths, and error messages when they matter. Fold any previous summary into one up-to-date account. Return only the summary. Keep the summary to about {0} tokens.
     """);
 
-    public CompactThreadService(
+    public CompactionService(
         ILogger logger,
         IOptionsMonitor<LlmOptions> options,
         ILlmClient llmClient,
@@ -137,6 +137,8 @@ public sealed class CompactThreadService : ICompactThreadService
 
             var thread = threadOrNone.ValueOrFailure;
 
+            var isAnswered = thread.IsAnswered;
+
             if (thread.PersistedVersion.ValueOrFailure < threadSnapshot.Version)
             {
                 _logger.Error("Thread {ThreadId} got unexpected version after load: {OldVersion} -> {NewVersion}",
@@ -183,6 +185,12 @@ public sealed class CompactThreadService : ICompactThreadService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 thread.AddCopyOfMessage(message.MessageId, _dateTimeOffsetProvider.UtcNow);
+            }
+
+            if (isAnswered != thread.IsAnswered)
+            {
+                _logger.Error("Compaction resulted in a change in the answered state: {OldIsAnswered} -> {NewIsAnswered}. Aborting compaction.", isAnswered, thread.IsAnswered);
+                return CompactionResult.Failed;
             }
 
             var result = await _repository.SaveThread(thread, cancellationToken);
