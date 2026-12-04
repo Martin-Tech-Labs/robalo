@@ -24,10 +24,10 @@ public sealed class CompactionService : ICompactionService
     readonly IThreadRepository _repository;
     readonly IDateTimeOffsetProvider _dateTimeOffsetProvider;
 
-    const double _maxContextSizePercentage = .6;
+    const double _normalContextSizeThreshold = .6;
     const double _targetContextSizePercentage = .1;
     const double _minSummaryTokensPercentage = .05;
-    const double _minContextSizeForCompactionPercentage = .3;
+    const double _preemptiveContextSizeThreshold = .3;
     const double _recentMessagesTokensPercentage = .05;
     const int _minRecentMessagesCount = 4;
     const double _recentMessagesMaxTokens = double.PositiveInfinity;
@@ -61,12 +61,12 @@ public sealed class CompactionService : ICompactionService
         var modelContextSize = _options.CurrentValue.ContextSize;
 
         var contextSize = _tokenCounter.GetContextSize(modelName, threadSnapshot.Context);
-        if (contextSize < _maxContextSizePercentage * modelContextSize && compactionMode == CompactionMode.Normal)
+        if (contextSize < _normalContextSizeThreshold * modelContextSize && compactionMode == CompactionMode.Normal)
         {
             return CompactionResult.Skipped;
         }
 
-        if (contextSize < _minContextSizeForCompactionPercentage * modelContextSize && compactionMode == CompactionMode.Preemptive)
+        if (contextSize < _preemptiveContextSizeThreshold * modelContextSize && compactionMode == CompactionMode.Preemptive)
         {
             return CompactionResult.Skipped;
         }
@@ -174,7 +174,7 @@ public sealed class CompactionService : ICompactionService
                 return CompactionResult.Failed;
             }
 
-            if (newContextSize >= _maxContextSizePercentage * modelContextSize)
+            if (newContextSize >= _normalContextSizeThreshold * modelContextSize)
             {
                 _logger.Error("Compaction resulted in a context size, which still equals or exceeds the threshold for compaction: {OldContextSize} -> {NewContextSize}. Aborting compaction.", contextSize, newContextSize);
                 return CompactionResult.Failed;
