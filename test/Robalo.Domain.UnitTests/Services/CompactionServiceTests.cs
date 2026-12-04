@@ -44,8 +44,13 @@ public class CompactionServiceTests
     [Theory]
     [InlineData(CompactionMode.Normal, 4096, 4096 * .59, typeof(CompactionSkipped))]
     [InlineData(CompactionMode.Normal, 4096, 4096 * .60, typeof(CompactionSucceeded))]
+    [InlineData(CompactionMode.Normal, 16384, 16384 * .59, typeof(CompactionSkipped))]
+    [InlineData(CompactionMode.Normal, 16384, 16384 * .60, typeof(CompactionSucceeded))]
     [InlineData(CompactionMode.Preemptive, 4096, 4096 * .29, typeof(CompactionSkipped))]
     [InlineData(CompactionMode.Preemptive, 4096, 4096 * .30, typeof(CompactionSucceeded))]
+    [InlineData(CompactionMode.Preemptive, 16384, 16384 * .29, typeof(CompactionSkipped))]
+    [InlineData(CompactionMode.Preemptive, 16384, 16384 * .30, typeof(CompactionSucceeded))]
+
     public async Task ShouldCorrectly_Handle_Thresholds(CompactionMode mode, int configuredContextSize, double countedContextSize, Type expectedResult)
     {
         var options = _fixture.Create<LlmOptions>() with { ContextSize = configuredContextSize };
@@ -88,6 +93,15 @@ public class CompactionServiceTests
         var result = await _sut.CompactThread(thread.GetSnapshot(), mode, TestContext.Current.CancellationToken);
 
         result.Value.ShouldBeOfType(expectedResult);
+
+        if(result.Value is CompactionSucceeded)
+        {
+            _llmClient.Verify(l => l.GetResponse(It.IsAny<LlmRequest>(), TestContext.Current.CancellationToken), Times.Once());
+            _threadRepository.Verify(l => l.LoadThread(thread.Id, TestContext.Current.CancellationToken), Times.Once());
+            _threadRepository.Verify(l => l.SaveThread(thread, TestContext.Current.CancellationToken));
+            _threadSynchronizer.Verify(l => l.Enter(thread.Id, TestContext.Current.CancellationToken));
+
+        }
 
         if (result.Value is CompactionSkipped)
         {
