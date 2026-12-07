@@ -90,12 +90,27 @@ public class CompactionServiceTests
         thread.AddAssistantMessage(_fixture.Create<string>(), thread.Context[0].MessageId, default, default, options.Model!, thread.ModifiedOn.AddSeconds(1));
         thread.MarkAggregateAsSynchronized();
 
+        var snaphot = thread.GetSnapshot();
+
+        thread.AddUserMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
+        var newMessageId = thread.Context[^1].MessageId;
+        thread.MarkAggregateAsSynchronized();
+
+        // Any new messages after snapshot end do not count towards  context size, so we simulate it with Positive Infifinty
         _tokenCounter
-          .Setup(t => t.GetContextSize(options.Model!, It.Is<IReadOnlyList<ContextMessage>>(c => c.All(c => c.Role != MessageRole.Summary))))
+            .Setup(t => t.GetTokenEstimate(It.IsAny<string>(), It.Is<ContextMessage>(t => t.OriginalMessageId == newMessageId)))
+            .Returns(double.PositiveInfinity);
+
+        _tokenCounter
+            .Setup(t => t.GetContextSize(options.Model!, It.Is<IReadOnlyList<ContextMessage>>(c => c.Any(c => c.OriginalMessageId == newMessageId))))
+            .Returns(double.PositiveInfinity);
+
+        _tokenCounter
+          .Setup(t => t.GetContextSize(options.Model!, It.Is<IReadOnlyList<ContextMessage>>(c => c.All(c => c.Role != MessageRole.Summary) && c.All(c => c.OriginalMessageId != newMessageId))))
           .Returns(countedContextSize);
 
         _tokenCounter
-            .Setup(t => t.GetContextSize(options.Model!, It.Is<IReadOnlyList<ContextMessage>>(c => c.Any(c => c.Role == MessageRole.Summary))))
+            .Setup(t => t.GetContextSize(options.Model!, It.Is<IReadOnlyList<ContextMessage>>(c => c.Any(c => c.Role == MessageRole.Summary) && c.All(c => c.OriginalMessageId != newMessageId))))
             .Returns(newContextSize);
 
         _llmClient
@@ -119,7 +134,7 @@ public class CompactionServiceTests
             .ReturnsAsync(updateThreadResponse);
 
 
-        var result = await _sut.CompactThread(thread.GetSnapshot(), compactionMode, TestContext.Current.CancellationToken);
+        var result = await _sut.CompactThread(snaphot, compactionMode, TestContext.Current.CancellationToken);
         result.Value.ShouldBeOfType(expectedResponseType);
 
         // If we are not testing a failure case by thread persistence, then this means we would have failed before
