@@ -41,28 +41,52 @@ public class CompactionServiceTests
         _dateTimeOffsetProvider.SetupGet(d => d.UtcNow).Returns(_utcNow);
     }
 
-    [Theory]
-    [InlineData(CompactionMode.Normal, 4096, 4096 * .59, typeof(CompactionSkipped))]
-    [InlineData(CompactionMode.Normal, 4096, 4096 * .60, typeof(CompactionSucceeded))]
-    [InlineData(CompactionMode.Normal, 16384, 16384 * .59, typeof(CompactionSkipped))]
-    [InlineData(CompactionMode.Normal, 16384, 16384 * .60, typeof(CompactionSucceeded))]
-    [InlineData(CompactionMode.Preemptive, 4096, 4096 * .29, typeof(CompactionSkipped))]
-    [InlineData(CompactionMode.Preemptive, 4096, 4096 * .30, typeof(CompactionSucceeded))]
-    [InlineData(CompactionMode.Preemptive, 16384, 16384 * .29, typeof(CompactionSkipped))]
-    [InlineData(CompactionMode.Preemptive, 16384, 16384 * .30, typeof(CompactionSucceeded))]
+    // [Fact]
+    // public async Task CompactThread_HappyPath()
+    // {
+    //     var modelName = _fixture.Create<string>();
+    //     var options = _fixture.Create<LlmOptions>() with { ContextSize = 4096 };
+    //     _optionsMonitor.SetupGet(o => o.CurrentValue).Returns(options);
 
-    public async Task ShouldCorrectly_Handle_Thresholds(CompactionMode mode, int configuredContextSize, double countedContextSize, Type expectedResult)
+    //     var utcNow = _utcNow.AddHours(-1);
+
+    //     var thread = Thread.NewThread(utcNow);
+
+    //     for (var i = 0; i < 10; i++)
+    //     {
+    //         thread.AddUserMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
+    //     }
+    //     thread.AddAssistantMessage(_fixture.Create<string>(), thread.Context[0].MessageId, default, default, modelName, thread.ModifiedOn.AddSeconds(1));
+    //     thread.MarkAggregateAsSynchronized();
+        
+
+    // }
+
+    [Theory]
+    [InlineData(CompactionMode.Normal, 4096, 4096 * .59, 5, typeof(CompactionSkipped))]
+    [InlineData(CompactionMode.Normal, 4096, 4096 * .60, 5, typeof(CompactionSucceeded))]
+    [InlineData(CompactionMode.Normal, 16384, 16384 * .59, 5, typeof(CompactionSkipped))]
+    [InlineData(CompactionMode.Normal, 16384, 16384 * .60, 5, typeof(CompactionSucceeded))]
+    [InlineData(CompactionMode.Normal, 16384, 16384 * .60, 4, typeof(CompactionSkipped))]
+
+    [InlineData(CompactionMode.Preemptive, 4096, 4096 * .29, 5, typeof(CompactionSkipped))]
+    [InlineData(CompactionMode.Preemptive, 4096, 4096 * .30, 5, typeof(CompactionSucceeded))]
+    [InlineData(CompactionMode.Preemptive, 16384, 16384 * .29, 5, typeof(CompactionSkipped))]
+    [InlineData(CompactionMode.Preemptive, 16384, 16384 * .30, 5, typeof(CompactionSucceeded))]
+    [InlineData(CompactionMode.Preemptive, 16384, 16384 * .30, 4, typeof(CompactionSkipped))]
+    public async Task CompactThread_ShouldCorrectlyHandleThresholds(CompactionMode mode, int configuredContextSize, double countedContextSize, int contextCount, Type expectedResult)
     {
         var options = _fixture.Create<LlmOptions>() with { ContextSize = configuredContextSize };
         _optionsMonitor.SetupGet(o => o.CurrentValue).Returns(options);
 
         var utcNow = _utcNow.AddHours(-1);
 
-        var thread = Thread.NewThread(utcNow)
-            .AddUserMessage(_fixture.Create<string>(), utcNow.AddSeconds(1))
-            .AddUserMessage(_fixture.Create<string>(), utcNow.AddSeconds(2))
-            .AddUserMessage(_fixture.Create<string>(), utcNow.AddSeconds(3))
-            .AddUserMessage(_fixture.Create<string>(), utcNow.AddSeconds(4));
+        var thread = Thread.NewThread(utcNow);
+
+        for (var i = 0; i < contextCount - 1; i++)
+        {
+            thread.AddUserMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
+        }
 
         thread.AddAssistantMessage(_fixture.Create<string>(), thread.Context[0].MessageId, None.Default, None.Default, _fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
         thread.MarkAggregateAsSynchronized();
@@ -94,7 +118,7 @@ public class CompactionServiceTests
 
         result.Value.ShouldBeOfType(expectedResult);
 
-        if(result.Value is CompactionSucceeded)
+        if (result.Value is CompactionSucceeded)
         {
             _llmClient.Verify(l => l.GetResponse(It.IsAny<LlmRequest>(), TestContext.Current.CancellationToken), Times.Once());
             _threadRepository.Verify(l => l.LoadThread(thread.Id, TestContext.Current.CancellationToken), Times.Once());
