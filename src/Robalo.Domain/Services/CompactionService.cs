@@ -61,12 +61,24 @@ public sealed class CompactionService : ICompactionService
         var modelContextSize = _options.CurrentValue.ContextSize;
 
         var contextSize = _tokenCounter.GetContextSize(modelName, threadSnapshot.Context);
+
+        // Normal threshold: Context Window exceeds a normal percentage of configured model context size.
+        // E.g. Context Window >= 70% of Model Context Size 
         if (contextSize < _normalContextSizeThreshold * modelContextSize && compactionMode == CompactionMode.Normal)
         {
             return CompactionResult.Skipped;
         }
 
+        // Preemptive threshold: Context Window exceeds a preemptive percentage of configured model context size.
+        // E.g. Context Window >= 30% of Model Context Size
         if (contextSize < _preemptiveContextSizeThreshold * modelContextSize && compactionMode == CompactionMode.Preemptive)
+        {
+            return CompactionResult.Skipped;
+        }
+
+        // Context Window should have more messages than it is configured to be copied "as is" to the new segment
+        // E.g. 4 messages.
+        if (threadSnapshot.Context.Count <= _minRecentMessagesCount)
         {
             return CompactionResult.Skipped;
         }
@@ -85,12 +97,6 @@ public sealed class CompactionService : ICompactionService
             }
             recentMessages.Insert(0, threadSnapshot.Context[lastMessageIndex]);
             recentTokens += tokens;
-        }
-
-        if (lastMessageIndex == -1)
-        {
-            _logger.Warning("Compaction would result in all context messages being copied to the new segment (recent messages = all messages), which defeats the purpose of context reduction. Compaction skipped.");
-            return CompactionResult.Skipped;
         }
 
         var targetSize = _targetContextSizePercentage * modelContextSize;

@@ -52,7 +52,12 @@ public static class AssertionExtensions
     public static void ShouldBeNone<T>(this Option<T> value) where T : notnull
     {
         (value is None).ShouldBeTrue($"Expected {value} to be None");
-    }    
+    }
+
+    public static void ShouldBeSome<T>(this Option<T> value) where T : notnull
+    {
+        (value is Some<T>).ShouldBeTrue($"Expected {value} to be Some");
+    }
 
     extension(It)
     {
