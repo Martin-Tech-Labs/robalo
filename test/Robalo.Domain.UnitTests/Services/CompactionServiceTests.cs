@@ -7,6 +7,7 @@ using Robalo.Domain.Clients;
 using Robalo.Domain.Clients.Models;
 using Robalo.Domain.Configuration;
 using Robalo.Domain.Models;
+using Robalo.Domain.Models.Events;
 using Robalo.Domain.Repositories;
 using Robalo.Domain.Services;
 using Robalo.Domain.Synchronization;
@@ -45,18 +46,20 @@ public class CompactionServiceTests
 
     [Theory]
     // Number of recent messages to copy = Max(4 messages, .05 * ContextSize)
-    [InlineData(4096, .7 * 4096, 70, 5)]
-    [InlineData(4096, .7 * 4096, 140, 10)]
-    [InlineData(4096, .7 * 4096, 69, 4)]
-    public async Task CompactThread_HappyPath(int modelContextSize, int countedContextSize, int contextCount, int recentMessagesCopied)
+    // TokenLimit = Max(.05 * ContextSize (204.8), .1*ContextSize (409.6) - RecentMessages)
+    [InlineData(4096, .7 * 4096, 70, 5, 0, 204)]
+    [InlineData(4096, .7 * 4096, 140, 10, 0, 204)]
+    [InlineData(4096, .7 * 4096, 69, 4, 0, 243)]
+    [InlineData(4096, .7 * 4096, 69, 4, 3, 243)]
+    public async Task CompactThread_HappyPath(int modelContextSize, int countedContextSize, int contextCount, int recentMessagesCopied, int newMessagesAfterLoad, int tokenLimit)
     {
         var options = _fixture.Create<LlmOptions>() with { ContextSize = modelContextSize };
         _optionsMonitor.SetupGet(o => o.CurrentValue).Returns(options);
 
+        var llmResponse = _fixture.Create<LlmResponse>();
+
         var utcNow = _utcNow.AddHours(-1);
-
         var thread = Thread.NewThread(utcNow);
-
 
         for (var i = 0; i < contextCount - 1; i++)
         {
@@ -65,12 +68,24 @@ public class CompactionServiceTests
 
             _tokenCounter
                .Setup(t => t.GetTokenEstimate(options.Model!, It.Is<ContextMessage>(t => t.MessageId == message.MessageId)))
-               .Returns(countedContextSize / contextCount);
+               .Returns((double)countedContextSize / contextCount);
         }
         thread.AddAssistantMessage(_fixture.Create<string>(), thread.Context[0].MessageId, default, default, options.Model!, thread.ModifiedOn.AddSeconds(1));
 
         var oldContext = thread.Context.ToList();
+
+        var newMessages = new List<ContextMessage>();
         thread.MarkAggregateAsSynchronized();
+        var snapshot = thread.GetSnapshot();
+        for (var i = 0; i < newMessagesAfterLoad; i++)
+        {
+            thread.AddUserMessage(_fixture.Create<string>(), thread.ModifiedOn.AddSeconds(1));
+            newMessages.Add(thread.Context[^1]);
+        }
+        if (newMessagesAfterLoad > 0)
+        {
+            thread.MarkAggregateAsSynchronized();
+        }
 
         _tokenCounter
           .Setup(t => t.GetContextSize(options.Model!, It.Is<IReadOnlyList<ContextMessage>>(c => c.All(c => c.Role != MessageRole.Summary))))
@@ -78,31 +93,92 @@ public class CompactionServiceTests
 
         _llmClient
            .Setup(t => t.GetResponse(It.IsAny<LlmRequest>(), TestContext.Current.CancellationToken))
-           .ReturnsAsync(_fixture.Create<LlmResponse>());
+           .ReturnsAsync(llmResponse);
 
         _threadRepository
             .Setup(t => t.LoadThread(thread.Id, TestContext.Current.CancellationToken))
             .ReturnsAsync(thread);
 
+        List<MessageAdded> events = new();
+
         _threadRepository
             .Setup(t => t.SaveThread(thread, TestContext.Current.CancellationToken))
+            .Callback<Thread, CancellationToken>((t, _) =>
+            {
+                events = t.PendingEvents.ToList();
+                t.MarkAggregateAsSynchronized();
+            })
             .ReturnsAsync(new Updated());
 
-        var result = await _sut.CompactThread(thread.GetSnapshot(), CompactionMode.Normal, TestContext.Current.CancellationToken);
+        var result = await _sut.CompactThread(snapshot, CompactionMode.Normal, TestContext.Current.CancellationToken);
         result.Value.ShouldBeOfType<CompactionSucceeded>();
 
-        thread.Context.Count.ShouldBe(recentMessagesCopied + 1); // Summary + 1 Recent Message
+        var summaryMessages = oldContext[..^recentMessagesCopied];
+
+        thread.Context.Count.ShouldBe(recentMessagesCopied + 1 + newMessagesAfterLoad); // Summary + 1 Recent Message
         thread.Context[0].Role.ShouldBe(MessageRole.Summary);
         thread.Context[0].References.ShouldBeSome();
         thread.Context[0].References.ValueOrFailure.Count.ShouldBe(contextCount - recentMessagesCopied);
-        thread.Context[0].References.ValueOrFailure.ToList().ShouldBeEquivalentTo(oldContext[..^recentMessagesCopied].Select(m => m.MessageId).ToList());
-        for (var i = 0; i < recentMessagesCopied - 1; i++)
+        thread.Context[0].References.ValueOrFailure.ToList().ShouldBeEquivalentTo(summaryMessages.Select(m => m.MessageId).ToList());
+        for (var i = 0; i < recentMessagesCopied; i++)
         {
             var message = thread.Context[i + 1];
             var oldContextMessage = oldContext[^(recentMessagesCopied - i)];
             message.OriginalMessageId.ShouldBe(oldContextMessage.MessageId);
             message.MessageId.ShouldNotBe(message.OriginalMessageId);
             message.ShouldBeEquivalentTo(oldContextMessage with { MessageId = message.MessageId });
+        }
+
+        for (var i = 0; i < newMessagesAfterLoad; i++)
+        {
+            var message = thread.Context[^(newMessagesAfterLoad - i)];
+            var newMessage = newMessages[i];
+            message.OriginalMessageId.ShouldBe(newMessage.MessageId);
+            message.MessageId.ShouldNotBe(message.OriginalMessageId);
+            message.ShouldBeEquivalentTo(newMessage with { MessageId = message.MessageId });
+        }
+
+        _threadRepository.Verify(t => t.SaveThread(thread, TestContext.Current.CancellationToken), Times.Once());
+
+        _llmClient.Verify(l => l.GetResponse(It.Is<LlmRequest>(
+            r => r.TokenLimit == tokenLimit &&
+            r.Messages.Length == summaryMessages.Count + 1 &&
+            r.Messages.SkipLast(1).Select(c => c.Content).SequenceEqual(summaryMessages.Select(c => c.Content)) &&
+            r.Messages.SkipLast(1).SequenceEqual(summaryMessages.Select(ThreadMessage.FromContextMessage)) &&
+            r.Messages.Last().Source == MessageRole.User), TestContext.Current.CancellationToken), Times.Once());
+
+        thread.PendingVersion.ShouldBe(thread.PersistedVersion);
+        thread.PendingEvents.ShouldBeEmpty();
+        thread.ExtendedContext.ShouldBeEmpty();
+
+        events.Count.ShouldBe(1 + 1 + recentMessagesCopied + newMessagesAfterLoad); // Break + Summary + Recent Messages + Newly added messages
+        events[0].ShouldBeOfType<BreakMessageAdded>();
+        events[1].ShouldBeOfType<SummaryMessageAdded>();
+
+        var summaryMessageAdded = (SummaryMessageAdded)events[1];
+        summaryMessageAdded.References.ToList().ShouldBeEquivalentTo(summaryMessages.Select(s => s.MessageId).ToList());
+        summaryMessageAdded.Content.ShouldBe(llmResponse.Content);
+
+        for (var i = 0; i < recentMessagesCopied; i++)
+        {
+            var messageAdded = events[2 + i];
+            var originalMessage = oldContext[^(recentMessagesCopied - i)];
+            messageAdded.Content.ShouldBe(originalMessage.Content);
+            messageAdded.ShouldBeAssignableTo<MessageCopied>();
+            var messageCopied = (MessageCopied)messageAdded;
+            messageCopied.OriginalMessageId.ShouldBe(originalMessage.MessageId);
+            messageCopied.MessageId.ShouldNotBe(messageCopied.OriginalMessageId);
+        }
+
+        for (var i = 0; i < newMessagesAfterLoad; i++)
+        {
+            var messageAdded = events[2 + recentMessagesCopied + i];
+            var originalMessage = newMessages[i];
+            messageAdded.Content.ShouldBe(newMessages[i].Content);
+            messageAdded.ShouldBeAssignableTo<MessageCopied>();
+            var messageCopied = (MessageCopied)messageAdded;
+            messageCopied.OriginalMessageId.ShouldBe(originalMessage.MessageId);
+            messageCopied.MessageId.ShouldNotBe(messageCopied.OriginalMessageId);
         }
     }
 
