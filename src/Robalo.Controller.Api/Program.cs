@@ -28,6 +28,7 @@ using Robalo.Domain.Clients.Extensions;
 using Robalo.Domain.Configuration;
 using Robalo.Domain.Models;
 using Robalo.Domain.Models.MessageBus;
+using Robalo.Domain.Models.Streaming;
 using Robalo.Domain.Repositories;
 using Robalo.Domain.Repositories.Sqlite;
 using Robalo.Domain.Services;
@@ -115,6 +116,7 @@ builder.Services.AddTransient<IStreamingProvider<ThreadIdentifier, Message, int>
 builder.Services.AddSingleton<IThreadSynchronizer,ThreadSynchronizer>();
 builder.Services.AddTransient<ICompactionService,CompactionService>();
 builder.Services.AddTransient<ITokenCounter, TokenCounter>();
+builder.Services.AddSingleton<IStreamingBus<OperationalEvent>, StreamingBus<OperationalEvent>>();
 
 builder.Services.AddMessageBus(
 configure: messageBus => messageBus
