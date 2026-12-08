@@ -18,6 +18,7 @@ using Robalo.Tests.Common;
 using Serilog;
 
 using CompactionFailed = Robalo.Domain.Models.CompactionFailed;
+using CompactionFailedEvent = Robalo.Domain.Models.Streaming.CompactionFailed;
 
 namespace Robalo.Domain.UnitTests.Services;
 
@@ -150,6 +151,23 @@ public class CompactionServiceTests
                 .Verify(t => t.SaveThread(It.IsAny<Thread>(), It.IsAny<CancellationToken>()), Times.Never());
         }
 
+        _streamingBus.Verify(b => b.Push(
+            It.Is<CompactionStarted>(e => e.ThreadId == thread.Id),TestContext.Current.CancellationToken), Times.Once());
+
+        if (expectedResponseType == typeof(CompactionSucceeded))
+        {
+            var lastMessageId = thread.PendingEvents[^1].MessageId;
+            _streamingBus.Verify(b => b.Push(
+                It.Is<CompactionCompleted>(e => e.ThreadId == thread.Id && e.LastMessageId == lastMessageId),
+                TestContext.Current.CancellationToken), Times.Once());
+        }
+        else
+        {
+            _streamingBus.Verify(b => b.Push(
+                It.Is<CompactionFailedEvent>(e => e.threadId == thread.Id),
+                TestContext.Current.CancellationToken), Times.Once());
+        }
+        _streamingBus.VerifyNoOtherCalls();
     }
 
     [Theory]
@@ -288,6 +306,15 @@ public class CompactionServiceTests
             messageCopied.OriginalMessageId.ShouldBe(originalMessage.MessageId);
             messageCopied.MessageId.ShouldNotBe(messageCopied.OriginalMessageId);
         }
+
+        var lastMessageId = events[^1].MessageId;
+        _streamingBus.Verify(b => b.Push(
+            It.Is<CompactionStarted>(e => e.ThreadId == thread.Id),
+            TestContext.Current.CancellationToken), Times.Once());
+        _streamingBus.Verify(b => b.Push(
+            It.Is<CompactionCompleted>(e => e.ThreadId == thread.Id && e.LastMessageId == lastMessageId),
+            TestContext.Current.CancellationToken), Times.Once());
+        _streamingBus.VerifyNoOtherCalls();
     }
 
     [Theory]
@@ -353,6 +380,14 @@ public class CompactionServiceTests
             _threadRepository.Verify(l => l.SaveThread(thread, TestContext.Current.CancellationToken));
             _threadSynchronizer.Verify(l => l.Enter(thread.Id, TestContext.Current.CancellationToken));
 
+            var lastMessageId = thread.PendingEvents[^1].MessageId;
+            _streamingBus.Verify(b => b.Push(
+                It.Is<CompactionStarted>(e => e.ThreadId == thread.Id),
+                TestContext.Current.CancellationToken), Times.Once());
+            _streamingBus.Verify(b => b.Push(
+                It.Is<CompactionCompleted>(e => e.ThreadId == thread.Id && e.LastMessageId == lastMessageId),
+                TestContext.Current.CancellationToken), Times.Once());
+            _streamingBus.VerifyNoOtherCalls();
         }
 
         if (result.Value is CompactionSkipped)
@@ -362,6 +397,7 @@ public class CompactionServiceTests
             _tokenCounter.Verify(t => t.GetContextSize(options.Model!, It.Is<IReadOnlyList<ContextMessage>>(t => t.SequenceEqual(thread.Context))), Times.Once());
             _tokenCounter.VerifyNoOtherCalls();
             _threadSynchronizer.VerifyNoOtherCalls();
+            _streamingBus.VerifyNoOtherCalls();
         }
     }
 }
