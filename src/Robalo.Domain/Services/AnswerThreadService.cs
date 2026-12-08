@@ -7,12 +7,18 @@ using Robalo.Common.Extensions;
 using Robalo.Common.Models;
 using Robalo.Common.Rop;
 using Robalo.Common.Services;
+using Robalo.Common.Streaming;
 using Robalo.Common.Sychronization;
 using Robalo.Domain.Clients;
 using Robalo.Domain.Clients.Models;
 using Robalo.Domain.Models;
+using Robalo.Domain.Models.Streaming;
 using Robalo.Domain.Repositories;
 using Serilog;
+
+#pragma warning disable CC019
+
+using CompactionFailed = Robalo.Domain.Models.CompactionFailed;
 
 namespace Robalo.Domain.Services;
 
@@ -23,6 +29,7 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
     readonly IThreadRepository _repository;
     readonly IDateTimeOffsetProvider _dateTimeOffSetProvider;
     readonly ICompactionService _compactionService;
+    readonly IStreamingBus<OperationalEvent> _streamingBus;
 
     readonly Lock _lockSemaphors = new();
     readonly SemaphoreWrapper _semaphoreThreads = new SemaphoreWrapper(new SemaphoreSlim(1, 1));
@@ -34,13 +41,15 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
         ILlmClient llmClient,
         IThreadRepository threadRepository,
         IDateTimeOffsetProvider dateTimeOffsetProvider,
-        ICompactionService compactionService)
+        ICompactionService compactionService,
+        IStreamingBus<OperationalEvent> streamingBus)
     {
         _logger = logger.ForContext(GetType());
         _llmClient = llmClient;
         _repository = threadRepository;
         _dateTimeOffSetProvider = dateTimeOffsetProvider;
         _compactionService = compactionService;
+        _streamingBus = streamingBus;
     }
 
     async Task<Option<Thread>> GetThread(ThreadIdentifier threadId, CancellationToken cancellationToken)
@@ -147,12 +156,12 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
         {
             var result = await _compactionService.CompactThread(thread.GetSnapshot(), CompactionMode.Normal, cancellationToken);
 
-            if(result is CompactionFailed)
+            if (result is CompactionFailed)
             {
                 _logger.Error("Compaction of thread {ThreadId} failed", thread.Id);
                 return SuccessOrFailure.AsFailure();
             }
-            if(result is CompactionSucceeded)
+            if (result is CompactionSucceeded)
             {
                 _logger.Information("Thread {ThreadId} has been successfully compacted", thread.Id);
                 return SuccessOrFailure.AsSuccess();
@@ -162,7 +171,7 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
             return thread;
         }
 
-        Result<Thread, SuccessOrFailure> CheckIsAnswered(Thread thread)
+        async Task<Result<Thread, SuccessOrFailure>> CheckIsAnswered(Thread thread)
         {
             if (thread.IsAnswered)
             {
@@ -175,17 +184,38 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
 
         async Task<Result<LlmResponse, SuccessOrFailure>> GetLlmResponse(Thread thread)
         {
-            var llmRequest = new LlmRequest([.. thread.Context.Select(ThreadMessage.FromContextMessage)]);
+            await _streamingBus.Push(
+                new AnswerStarted(Guid.NewGuid(), thread.Id, thread.Context[^1].MessageId, _dateTimeOffSetProvider.UtcNow), cancellationToken);
 
-            var llmResponse = await _llmClient.GetResponse(llmRequest, cancellationToken);
-
-            if (llmResponse is LlmResponse response)
+            try
             {
-                return response;
-            }
+                var llmRequest = new LlmRequest([.. thread.Context.Select(ThreadMessage.FromContextMessage)]);
 
-            _logger.Error("LLM returned an error respone {Error}", llmResponse.Value);
-            return SuccessOrFailure.AsFailure();
+                var llmResponse = await _llmClient.GetResponse(llmRequest, cancellationToken);
+
+                if (llmResponse is LlmResponse response)
+                {
+                    return response;
+                }
+
+                _logger.Error("LLM returned an error respone {Error}", llmResponse.Value);
+                await _streamingBus.Push(
+                   new AnswerFailed(Guid.NewGuid(), thread.Id, thread.Context[^1].MessageId, _dateTimeOffSetProvider.UtcNow), cancellationToken);
+
+                return SuccessOrFailure.AsFailure();
+            }
+            catch
+            {
+                try
+                {
+                    await _streamingBus.Push(new AnswerFailed(Guid.NewGuid(), thread.Id, thread.Context[^1].MessageId, _dateTimeOffSetProvider.UtcNow), cancellationToken);
+                }
+                catch (Exception exc)
+                {
+                    _logger.Error(exc, "Failed to stream {EventType} for thread {ThreadId}", nameof(AnswerFailed), thread.Id);
+                }
+                throw;
+            }
         }
 
         async Task<SuccessOrFailure> CheckLlmResponse(LlmResponse response)
@@ -198,11 +228,40 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
                 model: response.Metadata.Model,
                 addedOn: _dateTimeOffSetProvider.UtcNow);
 
-            var result = await _repository.AppendEvent(threadId, llmMessageAdded, cancellationToken);
+            Option<int> result;
+            try
+            {
+                result = await _repository.AppendEvent(threadId, llmMessageAdded, cancellationToken);
+            }
+            catch
+            {
+                try
+                {
+                    await _streamingBus.Push(new AnswerFailed(Guid.NewGuid(), thread.Id, thread.Context[^1].MessageId, _dateTimeOffSetProvider.UtcNow), cancellationToken);
+                }
+                catch (Exception exc)
+                {
+                    _logger.Error(exc, "Failed to stream {EventType} for thread {ThreadId}", nameof(AnswerFailed), thread.Id);
+                }
+                throw;
+            }
 
             if (result is Some<int> messageNumber)
             {
                 _logger.Information("LLM Message successfully added under number {MessageNumber} for Thread {ThreadId}", messageNumber.Value, threadId);
+
+                try
+                {
+                    await _streamingBus.Push(
+                        new AnswerCompleted(Guid.NewGuid(), thread.Id, thread.Context[^1].MessageId, llmMessageAdded.MessageId, _dateTimeOffSetProvider.UtcNow), cancellationToken);
+                }
+                // A failure to publish AnswerCompleted should not result in answer failure, even on cancellation token,
+                // since the thread has been already saved.
+                catch (Exception exc)
+                {
+                    _logger.Error(exc, "Failed to stream {EventType} for thread {ThreadId}", nameof(AnswerCompleted), thread.Id);
+                }
+
                 return SuccessOrFailure.AsSuccess();
             }
 
@@ -214,6 +273,8 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
             }
 
             _logger.Warning("Thread {ThreadId} was deleted", threadId);
+            await _streamingBus.Push(new AnswerFailed(Guid.NewGuid(), thread.Id, thread.Context[^1].MessageId, _dateTimeOffSetProvider.UtcNow), cancellationToken);
+
             return SuccessOrFailure.AsSuccess();
         }
     }

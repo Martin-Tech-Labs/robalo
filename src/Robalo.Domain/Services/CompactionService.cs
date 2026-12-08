@@ -98,9 +98,15 @@ public sealed class CompactionService : ICompactionService
         }
         catch
         {
-            await _streamingBus.Push(
-                new Models.Streaming.CompactionFailed(Guid.NewGuid(), threadSnapshot.Id, _dateTimeOffsetProvider.UtcNow), cancellationToken);
-
+            try
+            {
+                await _streamingBus.Push(
+                    new Models.Streaming.CompactionFailed(Guid.NewGuid(), threadSnapshot.Id, _dateTimeOffsetProvider.UtcNow), cancellationToken);
+            }
+            catch (Exception exc)
+            {
+                _logger.Error(exc, "Failed to stream {EventType} for thread {ThreadId}", nameof(Models.Streaming.CompactionFailed), threadSnapshot.Id);
+            }
             throw;
         }
 

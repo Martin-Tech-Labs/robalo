@@ -1,10 +1,12 @@
 using Moq;
 using Robalo.Common.Models;
 using Robalo.Common.Services;
+using Robalo.Common.Streaming;
 using Robalo.Domain.Clients;
 using Robalo.Domain.Clients.Models;
 using Robalo.Domain.Models;
 using Robalo.Domain.Models.Events;
+using Robalo.Domain.Models.Streaming;
 using Robalo.Domain.Repositories;
 using Robalo.Domain.Services;
 using Serilog;
@@ -18,6 +20,7 @@ public class AnswerThreadServiceTests : IDisposable
     readonly Mock<IThreadRepository> _repository = new();
     readonly Mock<IDateTimeOffsetProvider> _datetimeOffsetProvider = new();
     readonly Mock<ICompactionService> _compactionService = new();
+    readonly Mock<IStreamingBus<OperationalEvent>> _streamingBus = new();
     readonly Fixture _fixture = new();
     readonly DateTimeOffset _utcNow;
     LlmResponse _llmResponse;
@@ -31,7 +34,8 @@ public class AnswerThreadServiceTests : IDisposable
             _llmClient.Object,
             _repository.Object,
             _datetimeOffsetProvider.Object,
-            _compactionService.Object);
+            _compactionService.Object,
+            _streamingBus.Object);
 
         _utcNow = _fixture.Create<DateTimeOffset>();
         _datetimeOffsetProvider.SetupGet(d => d.UtcNow).Returns(_utcNow);
