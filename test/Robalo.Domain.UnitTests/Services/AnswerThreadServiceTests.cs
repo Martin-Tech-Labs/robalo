@@ -1,10 +1,12 @@
 using Moq;
 using Robalo.Common.Models;
 using Robalo.Common.Services;
+using Robalo.Common.Streaming;
 using Robalo.Domain.Clients;
 using Robalo.Domain.Clients.Models;
 using Robalo.Domain.Models;
 using Robalo.Domain.Models.Events;
+using Robalo.Domain.Models.Streaming;
 using Robalo.Domain.Repositories;
 using Robalo.Domain.Services;
 using Serilog;
@@ -18,6 +20,7 @@ public class AnswerThreadServiceTests : IDisposable
     readonly Mock<IThreadRepository> _repository = new();
     readonly Mock<IDateTimeOffsetProvider> _datetimeOffsetProvider = new();
     readonly Mock<ICompactionService> _compactionService = new();
+    readonly Mock<IStreamingBus<OperationalEvent>> _streamingBus = new();
     readonly Fixture _fixture = new();
     readonly DateTimeOffset _utcNow;
     LlmResponse _llmResponse;
@@ -31,7 +34,8 @@ public class AnswerThreadServiceTests : IDisposable
             _llmClient.Object,
             _repository.Object,
             _datetimeOffsetProvider.Object,
-            _compactionService.Object);
+            _compactionService.Object,
+            _streamingBus.Object);
 
         _utcNow = _fixture.Create<DateTimeOffset>();
         _datetimeOffsetProvider.SetupGet(d => d.UtcNow).Returns(_utcNow);
@@ -62,6 +66,7 @@ public class AnswerThreadServiceTests : IDisposable
         result.Value.ShouldBeOfType<Success>();
 
         _compactionService.VerifyNoOtherCalls();
+        _streamingBus.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -90,6 +95,7 @@ public class AnswerThreadServiceTests : IDisposable
         _repository.Verify(r => r.LoadThread(thread.Id, TestContext.Current.CancellationToken), Times.Once());
         _repository.Verify(r => r.RefreshThread(thread, TestContext.Current.CancellationToken), Times.Once());
         _repository.VerifyNoOtherCalls();
+        _streamingBus.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -118,6 +124,7 @@ public class AnswerThreadServiceTests : IDisposable
         _repository.Verify(r => r.LoadThread(thread.Id, TestContext.Current.CancellationToken), Times.Once());
         _repository.Verify(r => r.RefreshThread(thread, TestContext.Current.CancellationToken), Times.Once());
         _repository.VerifyNoOtherCalls();
+        _streamingBus.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -163,6 +170,14 @@ public class AnswerThreadServiceTests : IDisposable
 
         _compactionService
             .Verify(c => c.CompactThread(It.Is<ThreadSnaphot>(s => s.Id == thread.Id && s.Context.Count == contextCount), CompactionMode.Normal, TestContext.Current.CancellationToken), Times.Once());
+
+        _streamingBus.Verify(b => b.Push(It.Is<AnswerStarted>(
+            m => m.ThreadId == thread.Id && m.RepliedToMessageId == thread.Context[2].MessageId), TestContext.Current.CancellationToken), Times.Once()); _streamingBus.Verify(b => b.Push(It.IsAny<AnswerCompleted>(), TestContext.Current.CancellationToken), Times.Once());
+
+        _streamingBus.Verify(b => b.Push(It.Is<AnswerCompleted>(
+            m => m.ThreadId == thread.Id && m.RepliedToMessageId == thread.Context[2].MessageId), TestContext.Current.CancellationToken), Times.Once()); _streamingBus.Verify(b => b.Push(It.IsAny<AnswerCompleted>(), TestContext.Current.CancellationToken), Times.Once());
+
+        _streamingBus.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -218,6 +233,13 @@ public class AnswerThreadServiceTests : IDisposable
 
         _compactionService
             .Verify(c => c.CompactThread(It.Is<ThreadSnaphot>(s => s.Id == thread.Id), CompactionMode.Normal, TestContext.Current.CancellationToken), Times.Once());
+
+        _streamingBus.Verify(b => b.Push(It.Is<AnswerStarted>(
+            m => m.ThreadId == thread.Id && m.RepliedToMessageId == thread.Context[3].MessageId), TestContext.Current.CancellationToken), Times.Once()); _streamingBus.Verify(b => b.Push(It.IsAny<AnswerCompleted>(), TestContext.Current.CancellationToken), Times.Once()); _streamingBus.Verify(b => b.Push(It.IsAny<AnswerCompleted>(), TestContext.Current.CancellationToken), Times.Once());
+        _streamingBus.Verify(b => b.Push(It.Is<AnswerCompleted>(
+            m => m.ThreadId == thread.Id && m.RepliedToMessageId == thread.Context[3].MessageId), TestContext.Current.CancellationToken), Times.Once()); _streamingBus.Verify(b => b.Push(It.IsAny<AnswerCompleted>(), TestContext.Current.CancellationToken), Times.Once()); _streamingBus.Verify(b => b.Push(It.IsAny<AnswerCompleted>(), TestContext.Current.CancellationToken), Times.Once());
+
+        _streamingBus.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -254,6 +276,14 @@ public class AnswerThreadServiceTests : IDisposable
 
         _compactionService
             .Verify(c => c.CompactThread(It.Is<ThreadSnaphot>(s => s.Id == thread.Id), CompactionMode.Normal, TestContext.Current.CancellationToken), Times.Once());
+
+        _streamingBus.Verify(b => b.Push(It.Is<AnswerStarted>(
+            m => m.ThreadId == thread.Id && m.RepliedToMessageId == thread.Context[1].MessageId), TestContext.Current.CancellationToken), Times.Once()); 
+
+        _streamingBus.Verify(b => b.Push(It.Is<AnswerFailed>(
+            m => m.ThreadId == thread.Id && m.RepliedToMessageId == thread.Context[1].MessageId), TestContext.Current.CancellationToken), Times.Once()); _streamingBus.VerifyNoOtherCalls();
+
+        _streamingBus.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -283,6 +313,7 @@ public class AnswerThreadServiceTests : IDisposable
         _repository.VerifyNoOtherCalls();
 
         _compactionService.VerifyNoOtherCalls();
+        _streamingBus.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -312,6 +343,8 @@ public class AnswerThreadServiceTests : IDisposable
 
         _compactionService
             .Verify(c => c.CompactThread(It.Is<ThreadSnaphot>(s => s.Id == thread.Id), CompactionMode.Normal, TestContext.Current.CancellationToken), Times.Once());
+
+        _streamingBus.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -351,6 +384,8 @@ public class AnswerThreadServiceTests : IDisposable
 
         _compactionService
             .Verify(c => c.CompactThread(It.Is<ThreadSnaphot>(s => s.Id == thread.Id && s.Context.Count == contextCount), CompactionMode.Normal, TestContext.Current.CancellationToken), Times.Once());
+
+        _streamingBus.VerifyNoOtherCalls();
     }
 
     [Theory]
@@ -363,6 +398,8 @@ public class AnswerThreadServiceTests : IDisposable
             .AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(-2))
             .AddUserMessage(_fixture.Create<string>(), _utcNow.AddSeconds(-1));
         thread.MarkAggregateAsSynchronized();
+
+        var repliedToMessageId = thread.Context[^1].MessageId;
 
         _repository
             .Setup(r => r.LoadThread(thread.Id, TestContext.Current.CancellationToken))
@@ -400,6 +437,15 @@ public class AnswerThreadServiceTests : IDisposable
         _repository.Verify(r => r.RefreshThread(thread, TestContext.Current.CancellationToken), Times.Once());
 
         _repository.VerifyNoOtherCalls();
+
+        _streamingBus.Verify(b => b.Push(It.Is<AnswerStarted>(
+            m => m.ThreadId == thread.Id && m.RepliedToMessageId == repliedToMessageId
+        ), TestContext.Current.CancellationToken), Times.Once());
+
+        _streamingBus.Verify(b => b.Push(It.Is<AnswerFailed>(
+            m => m.ThreadId == thread.Id && m.RepliedToMessageId == repliedToMessageId
+        ), TestContext.Current.CancellationToken), Times.Once());
+        _streamingBus.VerifyNoOtherCalls();
     }
 
     public void Dispose()

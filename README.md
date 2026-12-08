@@ -1,6 +1,15 @@
 # 🐟 Robalo
 .NET-powered secure AI Agent
 
+## Unit tests
+
+Run the Common and Domain unit suites from the repository root.
+
+```sh
+dotnet test --project test/Robalo.Common.UnitTests/Robalo.Common.UnitTests.csproj
+dotnet test --project test/Robalo.Domain.UnitTests/Robalo.Domain.UnitTests.csproj
+```
+
 ## Architecture
 
 The architecture includes two main services: *Controller* and **Worker*.
