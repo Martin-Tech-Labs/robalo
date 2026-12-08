@@ -4,16 +4,20 @@ using Robalo.Common.Extensions;
 using Robalo.Common.Models;
 using Robalo.Common.Rop;
 using Robalo.Common.Services;
+using Robalo.Common.Streaming;
 using Robalo.Domain.Clients;
 using Robalo.Domain.Clients.Models;
 using Robalo.Domain.Configuration;
 using Robalo.Domain.Models;
 using Robalo.Domain.Models.Events;
+using Robalo.Domain.Models.Streaming;
 using Robalo.Domain.Repositories;
 using Robalo.Domain.Services;
 using Robalo.Domain.Synchronization;
 using Robalo.Tests.Common;
 using Serilog;
+
+using CompactionFailed = Robalo.Domain.Models.CompactionFailed;
 
 namespace Robalo.Domain.UnitTests.Services;
 
@@ -26,6 +30,7 @@ public class CompactionServiceTests
     readonly Mock<IThreadSynchronizer> _threadSynchronizer = new();
     readonly Mock<IThreadRepository> _threadRepository = new();
     readonly Mock<IDateTimeOffsetProvider> _dateTimeOffsetProvider = new();
+    readonly Mock<IStreamingBus<OperationalEvent>> _streamingBus = new();
 
     readonly Fixture _fixture = new();
     readonly DateTimeOffset _utcNow;
@@ -39,7 +44,8 @@ public class CompactionServiceTests
             tokenCounter: _tokenCounter.Object,
             sychronizer: _threadSynchronizer.Object,
             repository: _threadRepository.Object,
-            dateTimeOffsetProvider: _dateTimeOffsetProvider.Object);
+            dateTimeOffsetProvider: _dateTimeOffsetProvider.Object,
+            streamingBus: _streamingBus.Object);
 
         _utcNow = _fixture.Create<DateTimeOffset>();
         _dateTimeOffsetProvider.SetupGet(d => d.UtcNow).Returns(_utcNow);
