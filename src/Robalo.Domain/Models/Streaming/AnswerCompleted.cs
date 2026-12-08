@@ -2,8 +2,8 @@ namespace Robalo.Domain.Models.Streaming;
 
 public sealed record AnswerCompleted(
     Guid EventId,
-    ThreadIdentifier ThreadId,
-    MessageIdentifier RepliedToMessageId,
-    MessageIdentifier MessageId,
+    string ThreadId,
+    string RepliedToMessageId,
+    string MessageId,
     DateTimeOffset CreatedOn)
-    : OperationalEvent(EventId, CreatedOn);
+    : OperationalEvent(EventId, ThreadId, CreatedOn);

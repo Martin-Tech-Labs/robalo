@@ -2,7 +2,7 @@ namespace Robalo.Domain.Models.Streaming;
 
 public sealed record AnswerFailed(
     Guid EventId, 
-    ThreadIdentifier ThreadId, 
-    MessageIdentifier RepliedToMessageId, 
+    string ThreadId, 
+    string RepliedToMessageId, 
     DateTimeOffset CreatedOn)
-    : OperationalEvent(EventId, CreatedOn);
+    : OperationalEvent(EventId, ThreadId, CreatedOn);

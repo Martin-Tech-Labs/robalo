@@ -164,7 +164,7 @@ public class CompactionServiceTests
         else
         {
             _streamingBus.Verify(b => b.Push(
-                It.Is<CompactionFailedEvent>(e => e.threadId == thread.Id),
+                It.Is<CompactionFailedEvent>(e => e.ThreadId == thread.Id),
                 TestContext.Current.CancellationToken), Times.Once());
         }
         _streamingBus.VerifyNoOtherCalls();
