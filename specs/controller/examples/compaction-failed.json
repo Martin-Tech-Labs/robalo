@@ -1,0 +1,8 @@
+{
+    "event_type": "CompactionFailed",
+    "event": {
+        "event_id": "a7a35677-c084-4e56-9cb6-d4601e92f405",
+        "thread_id": "trd_123",
+        "created_on": "2026-12-08T12:00:05Z"
+    }
+}

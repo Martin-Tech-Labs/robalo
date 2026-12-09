@@ -3,11 +3,12 @@
 
 ## Unit tests
 
-Run the Common and Domain unit suites from the repository root.
+Run the Common, Domain, and Controller unit suites from the repository root.
 
 ```sh
 dotnet test --project test/Robalo.Common.UnitTests/Robalo.Common.UnitTests.csproj
 dotnet test --project test/Robalo.Domain.UnitTests/Robalo.Domain.UnitTests.csproj
+dotnet test --project test/Robalo.Controller.UnitTests/Robalo.Controller.UnitTests.csproj
 ```
 
 ## Architecture

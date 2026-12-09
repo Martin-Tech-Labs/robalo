@@ -37,6 +37,7 @@ paths:
                       - self
                       - threads
                       - events
+                      - operational_events
                       - configuration
                     properties:
                       self:
@@ -58,6 +59,11 @@ paths:
                         required: *ref_0
                         properties: *ref_1
                         additionalProperties: false
+                      operational_events:
+                        type: object
+                        required: *ref_0
+                        properties: *ref_1
+                        additionalProperties: false
                       configuration:
                         type: object
                         required: *ref_0
@@ -75,6 +81,8 @@ paths:
                         href: http://localhost:5050/controller/threads
                       events:
                         href: http://localhost:5050/controller/events
+                      operational_events:
+                        href: http://localhost:5050/controller/operational_events
                       configuration:
                         href: http://localhost:5050/controller/configuration
         '401':
@@ -834,7 +842,7 @@ paths:
       summary: Stream newly created messages as SSE
       responses:
         '200':
-          description: An open-ended stream of with one message per event.
+          description: A stream of messages with one message per event.
           content:
             text/event-stream:
               itemSchema:
@@ -872,6 +880,173 @@ paths:
           schema:
             type: integer
           example: 123
+  /operational-events:
+    get:
+      tags:
+        - Events
+      operationId: getOperationalEvents
+      summary: Stream live operational events as SSE
+      description: Subscribe to live operational events, such as for answering or completion
+      responses:
+        '200':
+          description: An stream of operational events with one item per event.
+          content:
+            text/event-stream:
+              itemSchema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: string
+                    contentMediaType: application/json
+                    contentSchema:
+                      type: object
+                      required: &ref_47
+                        - event_type
+                        - event
+                      properties: &ref_48
+                        event_type:
+                          type: string
+                          enum:
+                            - AnswerStarted
+                            - AnswerCompleted
+                            - AnswerFailed
+                            - CompactionStarted
+                            - CompactionCompleted
+                            - CompactionFailed
+                        event:
+                          description: Event payload
+                          anyOf:
+                            - type: object
+                              description: Answering started.
+                              required: &ref_35
+                                - event_id
+                                - thread_id
+                                - created_on
+                                - replied_to_message_id
+                              properties: &ref_36
+                                event_id:
+                                  type: string
+                                thread_id:
+                                  type: string
+                                created_on:
+                                  type: string
+                                  format: date-time
+                                replied_to_message_id:
+                                  type: string
+                              additionalProperties: false
+                            - type: object
+                              description: Answer completed.
+                              required: &ref_37
+                                - event_id
+                                - thread_id
+                                - created_on
+                                - replied_to_message_id
+                                - message_id
+                              properties: &ref_38
+                                event_id:
+                                  type: string
+                                thread_id:
+                                  type: string
+                                created_on:
+                                  type: string
+                                  format: date-time
+                                replied_to_message_id:
+                                  type: string
+                                message_id:
+                                  type: string
+                              additionalProperties: false
+                            - type: object
+                              description: Answer failed.
+                              required: &ref_39
+                                - event_id
+                                - thread_id
+                                - created_on
+                                - replied_to_message_id
+                              properties: &ref_40
+                                event_id:
+                                  type: string
+                                thread_id:
+                                  type: string
+                                created_on:
+                                  type: string
+                                  format: date-time
+                                replied_to_message_id:
+                                  type: string
+                              additionalProperties: false
+                            - type: object
+                              description: Compaction started.
+                              required: &ref_41
+                                - event_id
+                                - thread_id
+                                - created_on
+                              properties: &ref_42
+                                event_id:
+                                  type: string
+                                thread_id:
+                                  type: string
+                                created_on:
+                                  type: string
+                                  format: date-time
+                              additionalProperties: false
+                            - type: object
+                              description: Compaction completed.
+                              required: &ref_43
+                                - event_id
+                                - thread_id
+                                - created_on
+                                - last_message_id
+                              properties: &ref_44
+                                event_id:
+                                  type: string
+                                thread_id:
+                                  type: string
+                                created_on:
+                                  type: string
+                                  format: date-time
+                                last_message_id:
+                                  type: string
+                              additionalProperties: false
+                            - type: object
+                              description: Compaction failed.
+                              required: &ref_45
+                                - event_id
+                                - thread_id
+                                - created_on
+                              properties: &ref_46
+                                event_id:
+                                  type: string
+                                thread_id:
+                                  type: string
+                                created_on:
+                                  type: string
+                                  format: date-time
+                              additionalProperties: false
+                      additionalProperties: false
+              examples:
+                default:
+                  value:
+                    event_type: CompactionStarted
+                    event:
+                      event_id: a7a35677-c084-4e56-9cb6-d4601e92f403
+                      thread_id: trd_123
+                      created_on: '2026-12-08T12:00:03Z'
+        '401':
+          description: Missing or invalid Controller access token.
+          content: *ref_2
+          headers: *ref_3
+        '404':
+          description: Resource or pagination link not found or inaccessible to the caller.
+          content: *ref_10
+      parameters:
+        - name: thread
+          in: query
+          required: false
+          description: Filters out thread-specific events that do not match the provided thread. System-wide events are not affected.
+          schema:
+            type: string
+          example: trd_123
 components:
   securitySchemes:
     bearerAuth:
@@ -984,4 +1159,45 @@ components:
       type: object
       required: *ref_33
       properties: *ref_34
+      additionalProperties: false
+    answer-started:
+      type: object
+      description: Answering started.
+      required: *ref_35
+      properties: *ref_36
+      additionalProperties: false
+    answer-completed:
+      type: object
+      description: Answer completed.
+      required: *ref_37
+      properties: *ref_38
+      additionalProperties: false
+    answer-failed:
+      type: object
+      description: Answer failed.
+      required: *ref_39
+      properties: *ref_40
+      additionalProperties: false
+    compaction-started:
+      type: object
+      description: Compaction started.
+      required: *ref_41
+      properties: *ref_42
+      additionalProperties: false
+    compaction-completed:
+      type: object
+      description: Compaction completed.
+      required: *ref_43
+      properties: *ref_44
+      additionalProperties: false
+    compaction-failed:
+      type: object
+      description: Compaction failed.
+      required: *ref_45
+      properties: *ref_46
+      additionalProperties: false
+    operational-event-wrapper:
+      type: object
+      required: *ref_47
+      properties: *ref_48
       additionalProperties: false

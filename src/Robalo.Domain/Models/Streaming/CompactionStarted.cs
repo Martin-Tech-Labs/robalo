@@ -2,6 +2,6 @@ namespace Robalo.Domain.Models.Streaming;
 
 public sealed record CompactionStarted(
     Guid EventId, 
-    ThreadIdentifier ThreadId, 
+    string ThreadId, 
     DateTimeOffset CreatedOn)
-    : OperationalEvent(EventId, CreatedOn);
+    : OperationalEvent(EventId, ThreadId, CreatedOn);

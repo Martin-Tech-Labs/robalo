@@ -253,7 +253,11 @@ public sealed class AnswerThreadService : IAnswerThreadService, IDisposable
                 try
                 {
                     await _streamingBus.Push(
-                        new AnswerCompleted(Guid.NewGuid(), thread.Id, thread.Context[^1].MessageId, llmMessageAdded.MessageId, _dateTimeOffSetProvider.UtcNow), cancellationToken);
+                        new AnswerCompleted(
+                            EventId: Guid.NewGuid(), 
+                            ThreadId: thread.Id, 
+                            RepliedToMessageId: thread.Context[^1].MessageId, 
+                            MessageId: llmMessageAdded.MessageId, CreatedOn: _dateTimeOffSetProvider.UtcNow), cancellationToken);
                 }
                 // A failure to publish AnswerCompleted should not result in answer failure, even on cancellation token,
                 // since the thread has been already saved.

@@ -2,7 +2,7 @@ namespace Robalo.Domain.Models.Streaming;
 
 public sealed record CompactionCompleted(
     Guid EventId,
-    ThreadIdentifier ThreadId,
-    MessageIdentifier LastMessageId,
+    string ThreadId,
+    string LastMessageId,
     DateTimeOffset CreatedOn)
-    : OperationalEvent(EventId, CreatedOn);
+    : OperationalEvent(EventId, ThreadId, CreatedOn);

@@ -22,8 +22,8 @@ public sealed class StreamingBus<TEvent> : IStreamingBus<TEvent> where TEvent : 
         }
 
         var channel = Channel.CreateUnbounded<TEvent>();
-        var channelId = Guid.NewGuid();
-        _channels[channelId] = channel;
+        var id = Guid.NewGuid();
+        _channels[id] = channel;
 
         try
         {
@@ -35,7 +35,8 @@ public sealed class StreamingBus<TEvent> : IStreamingBus<TEvent> where TEvent : 
         }
         finally
         {
-            _channels.Remove(channelId, out _);
+            _channels.TryRemove(id, out _);
+            channel.Writer.TryComplete();
         }
     }
 

@@ -10,6 +10,7 @@ export interface ServiceDiscovery {
     self: Link;
     threads: Link;
     events: Link;
+    operational_events: Link;
     configuration: Link;
   };
 }

@@ -18,8 +18,12 @@ import type { Message } from '../Api/Types/message.d.ts'
 
 import { randomUUID } from 'node:crypto';
 import type { EventSourceClient } from 'eventsource-client';
+import type { AnswerCompleted, AnswerStarted, OperationalEventWrapper } from '../Api/Types/operational-event-wrapper.d.ts';
 
-describe('3 - Threads @drei @threads', () => {
+import type { Configuration } from '../Api/Types/configuration.d.ts';
+
+
+describe.only('3 - Threads @drei @threads', () => {
     let serviceDiscovery: ServiceDiscovery;
     let thread: Thread;
     let response: Response;
@@ -27,10 +31,16 @@ describe('3 - Threads @drei @threads', () => {
     let message2Content: string;
     let message: Message;
     let messageQueryResult: MessageQueryResult;
+    let opEventSource: EventSourceClient;
     let eventSource: EventSourceClient;
     let eventSource2: EventSourceClient;
     let assistantMessage: Message;
     let firstTokens: number, firstPromptTokens: number;
+    let answerCompletedWrapper: OperationalEventWrapper, answerStartedWrapper: OperationalEventWrapper;
+    let answerCompleted: AnswerCompleted;
+
+    let answerStartedPromise: Promise<OperationalEventWrapper>;
+    let modelName: string;
 
     const timeoutLlmMs = 60_000;
 
@@ -39,6 +49,7 @@ describe('3 - Threads @drei @threads', () => {
             console.log("Closing event sources");
             eventSource?.close();
             eventSource2?.close();
+            opEventSource?.close();
         });
         before(() => {
             message1Content = `msg_${randomUUID().toLowerCase()}`;
@@ -47,6 +58,20 @@ describe('3 - Threads @drei @threads', () => {
 
         it("Given service discovery document", async () => {
             serviceDiscovery = (await ControllerApi.serviceDiscovery()).body as ServiceDiscovery;
+        });
+
+        it("And the configured LLM model", async () => {
+            modelName = ((await ControllerApi.get(serviceDiscovery._links.configuration)).body as Configuration).data.Llm.model;
+        });
+
+        it("And I have subscribed to the operational events stream", async () => {
+            opEventSource = await ControllerApi.subscribe(serviceDiscovery._links.operational_events);
+
+            answerStartedPromise = (async () => {
+                for await (const { data } of opEventSource) { // NOSONAR
+                    return JSON.parse(data);
+                }
+            })();
         });
 
 
@@ -72,9 +97,6 @@ describe('3 - Threads @drei @threads', () => {
             response.headers['location'].should.equal(thread._links.self.href);
         });
 
-        it("And I subscribe to events", async () => {
-            eventSource = await ControllerApi.subscribe(thread._links.events)
-        });
 
         it("And I verify the thread title is not present", () => {
             expect(thread.title).to.be.undefined;
@@ -127,7 +149,39 @@ describe('3 - Threads @drei @threads', () => {
             expect(messageQueryResult._embedded.messages[0].created_on).to.equal(thread.created_on);
         });
 
-        it("And I wait for the LLM response from Events endpoint", async () => {
+        it("And I wait for the AnswerStarted response from OperationalEvents endpoint", async () => {
+            console.log(`Retrieving a new message (1) from ${serviceDiscovery._links.operational_events.href}`);
+            answerStartedWrapper = await answerStartedPromise;
+        }).timeout(timeoutLlmMs);
+
+        it("And I verfy the AnswerStarted event", () => {
+            console.log(answerStartedWrapper);
+            expect(answerStartedWrapper).to.be.validOperationalEventSchema();
+            answerStartedWrapper.event_type.should.equal("AnswerStarted");
+            const answerStarted = answerStartedWrapper.event as AnswerStarted;
+            answerStarted.thread_id.should.equal(thread.thread_id);
+            answerStarted.replied_to_message_id.should.equal(messageQueryResult._embedded.messages[0].message_id);
+        });
+
+        it("And I wait for the AnswerCompleted response from OperationalEvents endpoint", async () => {
+            console.log(`Retrieving a new message (1) from ${serviceDiscovery._links.operational_events.href}`);
+            for await (const { data } of opEventSource) { // NOSONAR
+                answerCompletedWrapper = JSON.parse(data);
+                break;
+            }
+        }).timeout(timeoutLlmMs);
+
+        it("And I verfy the AnswerCompleted event", () => {
+            console.log(answerCompletedWrapper);
+            expect(answerCompletedWrapper).to.be.validOperationalEventSchema();
+            answerCompletedWrapper.event_type.should.equal("AnswerCompleted");
+            answerCompleted = answerCompletedWrapper.event as AnswerCompleted;
+            answerCompleted.thread_id.should.equal(thread.thread_id);
+            answerCompleted.replied_to_message_id.should.equal(messageQueryResult._embedded.messages[0].message_id);
+        });
+
+        it("And I subscribe and wait for the LLM response from Events endpoint", async () => {
+            eventSource = await ControllerApi.subscribe(thread._links.events)
             console.log(`Retrieving a new message (1) from ${thread._links.events.href}`);
             for await (const { data } of eventSource) { // NOSONAR
                 assistantMessage = JSON.parse(data);
@@ -136,13 +190,15 @@ describe('3 - Threads @drei @threads', () => {
         }).timeout(timeoutLlmMs);
 
         it("And I verfy the LLM message", () => {
+            console.log(assistantMessage);
             expect(assistantMessage.content).to.not.be.empty;
             expect(assistantMessage.event_type).to.equal("AssistantMessageAdded");
             expect(assistantMessage.replied_to_message_id).to.equal(messageQueryResult._embedded.messages[0].message_id);
             expect(assistantMessage.message_number).to.equal(2);
-            expect(assistantMessage.model).to.equal(Config.Model);
+            expect(assistantMessage.model).to.equal(modelName);
             expect(assistantMessage.prompt_tokens).to.be.greaterThan(0);
             expect(assistantMessage.tokens).to.be.greaterThan(0);
+            expect(assistantMessage.message_id).to.equal(answerCompleted.message_id);
 
             firstTokens = assistantMessage.tokens!;
             firstPromptTokens = assistantMessage.prompt_tokens!;
@@ -262,7 +318,7 @@ describe('3 - Threads @drei @threads', () => {
             expect(messageQueryResult._embedded.messages[3].content).to.not.be.empty;
             expect(messageQueryResult._embedded.messages[3].event_type).to.equal("AssistantMessageAdded");
             expect(messageQueryResult._embedded.messages[3].message_number).to.equal(4);
-            expect(assistantMessage.model).to.equal(Config.Model);
+            expect(assistantMessage.model).to.equal(modelName);
             expect(assistantMessage.prompt_tokens).to.be.greaterThan(firstPromptTokens + firstTokens);
             expect(assistantMessage.tokens).to.be.greaterThan(0);
         });

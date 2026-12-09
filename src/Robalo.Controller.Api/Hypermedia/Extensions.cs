@@ -60,6 +60,10 @@ public static class Extensions
     public static Link LinkToEvents(this IHttpContextAccessor accessor)
             => accessor.HttpContext!.LinkToPath($"/events");
 
+    public static Link LinkToOperationalEvents(this IHttpContextAccessor accessor)
+            => accessor.HttpContext!.LinkToPath($"/operational-events");
+
+
     public static Link LinkToServiceDiscovery(this IHttpContextAccessor accessor)
         => accessor.HttpContext!.LinkToPath($"");
 
