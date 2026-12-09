@@ -31,14 +31,25 @@ public class LlmClientTests
 
         var sut = new LlmClient(Log.Logger, smart.Object);
 
-        var result = await sut.GetResponse(new LlmRequest(
+        var request = new LlmRequest(
             new ThreadMessage("You are a helpful AI assistant", MessageRole.System),
             new ThreadMessage("Hi there", MessageRole.User),
             new ThreadMessage("Hi!", MessageRole.Assistant),
-            new ThreadMessage("Just return hi, nothing more", MessageRole.User)), TestContext.Current.CancellationToken);
+            new ThreadMessage("Just return hi, nothing more", MessageRole.User));
+
+        var result = await sut.GetResponse(request, TestContext.Current.CancellationToken);
+
+        // We need to retry, since on CI we limit number of tokens to 30 as per modelfile, and sometimes the model reply gets cut off,
+        // even if we instruct the model to just return "Hi"
+        for (var retry = 1; retry <= 2 && result.Value is LlmResponse { Metadata.IsCutOff: true }; retry++)
+        {
+            result = await sut.GetResponse(request, TestContext.Current.CancellationToken);
+        }
+
         result.Value.ShouldBeOfType<LlmResponse>();
 
         var llmResponse = (LlmResponse)result.Value;
+
         llmResponse.Metadata.Endpoint.ShouldBe(endpoint);
         llmResponse.Metadata.Model.ShouldBe(model);
         llmResponse.Metadata.InputTokens.HasValue.ShouldBeTrue();
