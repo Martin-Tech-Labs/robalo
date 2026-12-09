@@ -1,0 +1,10 @@
+{
+    "event_type": "AnswerCompleted",
+    "event": {
+        "event_id": "a7a35677-c084-4e56-9cb6-d4601e92f401",
+        "thread_id": "trd_123",
+        "created_on": "2026-12-08T12:00:01Z",
+        "replied_to_message_id": "msg_123",
+        "message_id": "msg_456"
+    }
+}

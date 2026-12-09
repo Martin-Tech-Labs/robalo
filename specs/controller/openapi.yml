@@ -241,7 +241,7 @@ paths:
       summary: Stream newly created messages as SSE
       responses:
         '200':
-          description: An open-ended stream of with one message per event. 
+          description: A stream of messages with one message per event. 
           content:
             text/event-stream:
               itemSchema:
@@ -274,6 +274,43 @@ paths:
         schema:
           type: integer
         example: 123
+  /operational-events:
+    get:
+      tags:
+      - Events
+      operationId: getOperationalEvents
+      summary: Stream live operational events as SSE
+      description: Subscribe to live operational events, such as for answering or completion
+      responses:
+        '200':
+          description: An stream of operational events with one item per event. 
+          content:
+            text/event-stream:
+              itemSchema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: string
+                    contentMediaType: application/json
+                    contentSchema:
+                      $ref: ./schemas/operational-event-wrapper.yaml
+              examples:
+                default:
+                  externalValue: ./examples/operational-event-wrapper.json
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      parameters:
+      - name: thread
+        in: query
+        required: false
+        description: Filters out thread-specific events that do not match the provided thread. System-wide events are not affected.
+        schema:
+          type: string
+        example: trd_123
 components:
   securitySchemes:
     bearerAuth:

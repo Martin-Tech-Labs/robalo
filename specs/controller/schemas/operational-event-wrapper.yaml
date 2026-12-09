@@ -1,0 +1,24 @@
+type: object
+required:
+  - event_type
+  - event
+properties:
+  event_type:
+    type: string
+    enum:
+      - AnswerStarted
+      - AnswerCompleted
+      - AnswerFailed
+      - CompactionStarted
+      - CompactionCompleted
+      - CompactionFailed
+  event:
+    description: Event payload
+    anyOf:
+      - $ref: ./answer-started.yaml
+      - $ref: ./answer-completed.yaml
+      - $ref: ./answer-failed.yaml
+      - $ref: ./compaction-started.yaml
+      - $ref: ./compaction-completed.yaml
+      - $ref: ./compaction-failed.yaml
+additionalProperties: false

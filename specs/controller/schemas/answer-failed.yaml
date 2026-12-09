@@ -1,0 +1,18 @@
+type: object
+description: Answer failed.
+required:
+  - event_id
+  - thread_id
+  - created_on
+  - replied_to_message_id
+properties:
+  event_id:
+    type: string
+  thread_id:
+    type: string
+  created_on:
+    type: string
+    format: date-time
+  replied_to_message_id:
+    type: string
+additionalProperties: false
