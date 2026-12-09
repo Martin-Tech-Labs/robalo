@@ -9,4 +9,5 @@ public record ServiceDiscoveryLinks(
     Link Self,
     Link Threads,
     Link Events,
+    Link OperationalEvents,
     Link Configuration) : Links(Self);

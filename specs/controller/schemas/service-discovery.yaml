@@ -8,6 +8,7 @@ properties:
       - self
       - threads
       - events
+      - operational_events
       - configuration
     properties:
       self:
@@ -15,6 +16,8 @@ properties:
       threads:
         $ref: './link.yaml'
       events:
+        $ref: './link.yaml'
+      operational_events:
         $ref: './link.yaml'
       configuration:
         $ref: './link.yaml'

@@ -37,6 +37,7 @@ paths:
                       - self
                       - threads
                       - events
+                      - operational_events
                       - configuration
                     properties:
                       self:
@@ -58,6 +59,11 @@ paths:
                         required: *ref_0
                         properties: *ref_1
                         additionalProperties: false
+                      operational_events:
+                        type: object
+                        required: *ref_0
+                        properties: *ref_1
+                        additionalProperties: false
                       configuration:
                         type: object
                         required: *ref_0
@@ -75,6 +81,8 @@ paths:
                         href: http://localhost:5050/controller/threads
                       events:
                         href: http://localhost:5050/controller/events
+                      operational_events:
+                        href: http://localhost:5050/controller/operational_events
                       configuration:
                         href: http://localhost:5050/controller/configuration
         '401':

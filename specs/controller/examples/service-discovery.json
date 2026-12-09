@@ -9,6 +9,9 @@
         "events": {
             "href": "http://localhost:5050/controller/events"
         },
+        "operational_events": {
+            "href": "http://localhost:5050/controller/operational_events"
+        },
         "configuration": {
             "href": "http://localhost:5050/controller/configuration"
         }
