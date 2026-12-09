@@ -68,7 +68,7 @@ describe.only('3 - Threads @drei @threads', () => {
             opEventSource = await ControllerApi.subscribe(serviceDiscovery._links.operational_events);
 
             answerStartedPromise = (async () => {
-                for await (const { data } of opEventSource) {
+                for await (const { data } of opEventSource) { // NOSONAR
                     return JSON.parse(data);
                 }
             })();
