@@ -26,7 +26,7 @@
             "name": "1️⃣ Controller",
             "type": "coreclr",
             "request": "launch",
-            "preLaunchTask": "Build Controller",
+            "preLaunchTask": "Build Solution",
             "program": "${workspaceFolder}/src/Robalo.Controller.Api/bin/Debug/net11.0/Robalo.Controller.Api.dll",
             "args": [],
             "cwd": "${workspaceFolder}/src/Robalo.Controller.Api/bin/Debug/net11.0",
@@ -40,10 +40,30 @@
             }
         },
         {
+            "name": "Robalo.WebApplication",
+            "type": "blazorwasm", 
+            "request": "launch",
+            "cwd": "${workspaceFolder}/src/Robalo.WebApplication",
+            "url": "http://localhost:5069",
+            "browser": "edge",
+            "dotNetConfig": {
+                "preLaunchTask": "Build Solution",
+                "args": [
+                    "run",
+                    "--no-build",
+                    "--no-launch-profile"
+                ],
+                "env": {
+                    "ASPNETCORE_ENVIRONMENT": "Development",
+                    "ASPNETCORE_URLS": "http://localhost:5069"
+                }
+            }
+        },
+        {
             "name": "🐟 Init",
             "type": "coreclr",
             "request": "launch",
-            "preLaunchTask": "Build Controller",
+            "preLaunchTask": "Build Solution",
             "program": "${workspaceFolder}/src/Robalo.Controller.Api/bin/Debug/net11.0/Robalo.Controller.Api.dll",
             "args": [
                 "init"
