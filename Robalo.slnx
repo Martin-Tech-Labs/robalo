@@ -3,6 +3,7 @@
     <Project Path="src/Robalo.Common/Robalo.Common.csproj" />
     <Project Path="src/Robalo.Controller.Api/Robalo.Controller.Api.csproj" />
     <Project Path="src/Robalo.Domain/Robalo.Domain.csproj" />
+    <Project Path="src/Robalo.WebApplication/Robalo.WebApplication.csproj" />
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/Robalo.Controller.IntegrationTests/Robalo.Controller.IntegrationTests.csproj" />
