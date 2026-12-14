@@ -40,8 +40,33 @@
             }
         },
         {
-            "name": "Robalo.WebApplication",
-            "type": "blazorwasm", 
+            "name": "📱 Run Web App",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "Build Solution",
+            "program": "${userHome}/.nuget/packages/microsoft.aspnetcore.components.gateway/11.0.1/tools/blazor-gateway.dll",
+            "cwd": "${workspaceFolder}/src/Robalo.WebApplication",
+            "args": [
+                "--environment",
+                "Development",
+                "--staticWebAssets",
+                "${workspaceFolder}/src/Robalo.WebApplication/obj/Debug/net11.0/staticwebassets.development.json",
+                "--ClientApps:app:EndpointsManifest",
+                "${workspaceFolder}/src/Robalo.WebApplication/obj/Debug/net11.0/staticwebassets.build.endpoints.json",
+                "--ClientApps:app:PathPrefix",
+                ""
+            ],
+            "env": {
+                "ASPNETCORE_URLS": "http://localhost:5071"
+            },
+            "console": "integratedTerminal",
+            "serverReadyAction": {
+                "action": "openExternally"
+            }
+        },
+        {
+            "name": "📱 Debug Web App",
+            "type": "blazorwasm",
             "request": "launch",
             "cwd": "${workspaceFolder}/src/Robalo.WebApplication",
             "url": "http://localhost:5069",
