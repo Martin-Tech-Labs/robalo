@@ -1,0 +1,137 @@
+.threads {
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+    min-height: 0;
+    color: #eef4fa;
+}
+
+h2 {
+    flex: none;
+    padding: 1.15rem 1rem 0.85rem;
+    margin: 0;
+    border-bottom: 1px solid #2c4056;
+    font-size: 0.925rem;
+    font-weight: 600;
+}
+
+.thread-scroll {
+    min-height: 0;
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
+}
+
+.thread-scroll::-webkit-scrollbar {
+    width: 10px;
+}
+
+.thread-scroll::-webkit-scrollbar-track {
+    background: #17283b;
+}
+
+.thread-scroll::-webkit-scrollbar-thumb {
+    background: #6f859b;
+    border: 2px solid #17283b;
+    border-radius: 6px;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    .thread-scroll {
+        scrollbar-color: #6f859b #17283b;
+        scrollbar-width: thin;
+    }
+}
+
+ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+    list-style: none;
+    padding: 0.5rem 0.4rem 0.5rem 0.65rem;
+    margin: 0;
+}
+
+.thread-title {
+    display: block;
+    width: 100%;
+    padding: 0.6rem 0.65rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.thread-title:hover,
+.thread-title:focus-visible,
+.thread-title[aria-expanded="true"] {
+    background: #2a4057;
+}
+
+.thread-title:focus-visible {
+    outline: 2px solid #97c7eb;
+    outline-offset: -2px;
+}
+
+.thread-status {
+    margin: 0;
+    padding: 1rem;
+    color: #b6c6d6;
+}
+
+.thread-details {
+    position: fixed;
+    inset: auto;
+    width: min(23rem, calc(100vw - 1rem));
+    max-height: min(24rem, calc(100dvh - 1rem));
+    overflow: auto;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 1rem;
+    border: 1px solid #cedce9;
+    border-radius: 0.65rem;
+    background: #fff;
+    color: #17283b;
+    box-shadow: 0 0.5rem 1.6rem #17283b26;
+}
+
+.thread-details h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+dl {
+    display: grid;
+    gap: 0.55rem;
+    margin: 0.8rem 0 0;
+    padding-top: 0.8rem;
+    border-top: 1px solid #e0e8ef;
+    font-size: 0.875rem;
+}
+
+dl div {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    gap: 0.5rem;
+}
+
+dt {
+    color: #51667b;
+    font-weight: 500;
+}
+
+dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.thread-id {
+    font-family: var(--bs-font-monospace);
+}

@@ -188,6 +188,9 @@ if (!string.IsNullOrWhiteSpace(pathBase))
     app.UsePathBase(pathBase);
 }
 
+// Match routes after UsePathBase so the static asset fallback for build manifests cannot reject API POST requests first.
+app.UseRouting();
+app.MapStaticAssets();
 app.MapControllers();
 
 app.MapPrometheusScrapingEndpoint("/_system/metrics");
