@@ -54,6 +54,7 @@
             let startupStage = "Loading the Blazor script.";
             let resourceTimer;
             let runtimeUrl;
+            let startupSettled = false;
 
             function setStartupStage(stage) {
                 startupStage = stage;
@@ -70,7 +71,7 @@
             }
 
             function updateResourceStatus() {
-                if (!status.isConnected) {
+                if (startupSettled || !status.isConnected) {
                     clearInterval(resourceTimer);
                     return;
                 }
@@ -101,20 +102,45 @@
                     runtimeProbe.hidden = false; navigator.userAgent
                     runtimeProbe.textContent = `${navigator.userAgent} is still waiting for the dotnet.js import.`;
                     import(runtimeUrl).then(
-                        () => { runtimeProbe.textContent = `${navigator.userAgent} imported and evaluated dotnet.js.`; },
-                        error => { runtimeProbe.textContent = `${navigator.userAgent} could not import dotnet.js: ${error.message}`; });
+                        () => {
+                            if (!startupSettled) {
+                                runtimeProbe.textContent = `${navigator.userAgent} imported and evaluated dotnet.js.`;
+                            }
+                        },
+                        error => { showFailure(error); });
                 }
             }
 
             const slowStartup = setTimeout(() => {
-                if (status.isConnected) {
+                if (!startupSettled && status.isConnected) {
                     showStatus("Robalo is taking longer than expected", startupStage);
                     updateResourceStatus();
                     resourceTimer = setInterval(updateResourceStatus, 1000);
                 }
             }, 30000);
 
+            function onUnhandledRejection(event) {
+                const reason = event.reason;
+                showFailure(reason instanceof Error ? reason : new Error(String(reason ?? "Unhandled startup rejection.")));
+            }
+
+            function onWindowError(event) {
+                const error = event.error instanceof Error ? event.error : new Error(event.message || "Unhandled startup error.");
+                showFailure(error);
+            }
+
+            function cleanupStartupHandlers() {
+                window.removeEventListener("unhandledrejection", onUnhandledRejection);
+                window.removeEventListener("error", onWindowError);
+            }
+
             function showFailure(error) {
+                if (startupSettled) {
+                    return;
+                }
+
+                startupSettled = true;
+                cleanupStartupHandlers();
                 clearTimeout(slowStartup);
                 clearInterval(resourceTimer);
                 resources.hidden = true;
@@ -122,6 +148,9 @@
                 console.error("Robalo startup failed", error);
                 showStatus("Couldn’t start Robalo", error instanceof Error ? error.message : String(error));
             }
+
+            window.addEventListener("unhandledrejection", onUnhandledRejection);
+            window.addEventListener("error", onWindowError);
 
             document.getElementById("startup-retry").addEventListener("click", () => location.reload());
             script.addEventListener("error", () => showFailure(new Error(`Could not load ${script.src}`)));
@@ -141,8 +170,15 @@
                             return null;
                         },
                     });
-                    setStartupStage("Waiting for the first screen.");
+                    if (startupSettled) {
+                        return;
+                    }
+
+                    startupSettled = true;
+                    cleanupStartupHandlers();
+                    clearTimeout(slowStartup);
                     clearInterval(resourceTimer);
+                    setStartupStage("Waiting for the first screen.");
                     resources.hidden = true;
                     runtimeProbe.hidden = true;
                 } catch (error) {
