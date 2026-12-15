@@ -51,9 +51,16 @@ ul {
     margin: 0;
 }
 
+.thread-header {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
 .thread-title {
+    flex: 1;
+    min-width: 0;
     display: block;
-    width: 100%;
     padding: 0.6rem 0.65rem;
     border: 0;
     border-radius: 0.4rem;
@@ -66,15 +73,39 @@ ul {
     white-space: nowrap;
 }
 
-.thread-title:hover,
-.thread-title:focus-visible,
-.thread-title[aria-expanded="true"] {
+.thread-title:hover {
     background: #2a4057;
 }
 
-.thread-title:focus-visible {
+.thread-title:focus-visible,
+.thread-info:focus-visible,
+.thread-close:focus-visible {
     outline: 2px solid #97c7eb;
     outline-offset: -2px;
+}
+
+.thread-info {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid #4c6884;
+    border-radius: 50%;
+    background: #1d3146;
+    color: #eef4fa;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.thread-info:hover,
+.thread-info[aria-expanded="true"] {
+    border-color: #97c7eb;
+    background: #355675;
+    color: #fff;
 }
 
 .thread-status {
@@ -112,23 +143,51 @@ ul {
     box-shadow: 0 0.5rem 1.6rem #17283b26;
 }
 
-.thread-title:focus-visible + .thread-details,
-.thread-title[aria-expanded="true"] + .thread-details {
+.thread-item[data-expanded="true"] > .thread-details {
     display: block;
 }
 
 @media (hover: hover) {
-    li:hover > .thread-details {
+    .thread-item:not([data-dismissed="true"]):hover > .thread-details {
         display: block;
     }
 }
 
+.thread-details-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
 .thread-details h3 {
+    flex: 1;
+    min-width: 0;
     margin: 0;
     font-size: 1rem;
     font-weight: 600;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+.thread-close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 1px solid #e39a9a;
+    border-radius: 50%;
+    background: #fdecec;
+    color: #b42318;
+    cursor: pointer;
+}
+
+.thread-close:hover {
+    border-color: #b42318;
+    background: #fbd5d5;
+    color: #8f1c12;
 }
 
 dl {

@@ -67,39 +67,39 @@ a, .btn-link {
         content: "An error has occurred."
     }
 
+#startup-progress {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: grid;
+    place-items: center;
+    background: #f3f6fa;
+}
+
+    #startup-progress[hidden] {
+        display: none;
+    }
+
 .loading-progress {
-    position: absolute;
-    display: block;
-    width: 8rem;
-    height: 8rem;
-    inset: 20vh 0 auto 0;
-    margin: 0 auto 0 auto;
+    width: 4rem;
+    height: 4rem;
+    border: 0.5rem solid #d5e1ec;
+    border-top-color: #1b6ec2;
+    border-radius: 50%;
+    animation: startup-spin 0.9s linear infinite;
 }
 
-    .loading-progress circle {
-        fill: none;
-        stroke: #e0e0e0;
-        stroke-width: 0.6rem;
-        transform-origin: 50% 50%;
-        transform: rotate(-90deg);
+@keyframes startup-spin {
+    to {
+        transform: rotate(360deg);
     }
-
-        .loading-progress circle:last-child {
-            stroke: #1b6ec2;
-            stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
-            transition: stroke-dasharray 0.05s ease-in-out;
-        }
-
-.loading-progress-text {
-    position: absolute;
-    text-align: center;
-    font-weight: bold;
-    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
 }
 
-    .loading-progress-text:after {
-        content: var(--blazor-load-percentage-text, "Loading");
+@media (prefers-reduced-motion: reduce) {
+    .loading-progress {
+        animation-duration: 2.4s;
     }
+}
 
 code {
     color: #c02d76;
