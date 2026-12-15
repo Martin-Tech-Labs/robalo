@@ -16,11 +16,21 @@
 
 <body>
     <div id="app">
-        <svg class="loading-progress">
-            <circle r="40%" cx="50%" cy="50%" />
-            <circle r="40%" cx="50%" cy="50%" />
-        </svg>
-        <div class="loading-progress-text"></div>
+        <div id="startup-progress">
+            <svg class="loading-progress">
+                <circle r="40%" cx="50%" cy="50%" />
+                <circle r="40%" cx="50%" cy="50%" />
+            </svg>
+            <div class="loading-progress-text"></div>
+        </div>
+        <div id="startup-status" class="container py-5" hidden>
+            <div role="status">
+                <h1 id="startup-message" class="h4"></h1>
+                <p id="startup-detail" class="text-break"></p>
+            </div>
+            <p id="startup-resources" class="text-break" hidden></p>
+            <button id="startup-retry" type="button" class="btn btn-primary">Retry</button>
+        </div>
     </div>
 
     <div id="blazor-error-ui">
@@ -28,7 +38,99 @@
         <a href="." class="reload">Reload</a>
         <span class="dismiss">🗙</span>
     </div>
-    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script id="blazor-startup" src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false" defer></script>
+    <script>
+        (() => {
+            const script = document.getElementById("blazor-startup");
+            const progress = document.getElementById("startup-progress");
+            const status = document.getElementById("startup-status");
+            const message = document.getElementById("startup-message");
+            const detail = document.getElementById("startup-detail");
+            const resources = document.getElementById("startup-resources");
+            const bootResources = new Map();
+            const startingBlazor = "Starting Blazor.";
+            let startupStage = "Loading the Blazor script.";
+            let resourceTimer;
+
+            function setStartupStage(stage) {
+                startupStage = stage;
+                if (!status.hidden) {
+                    detail.textContent = stage;
+                }
+            }
+
+            function showStatus(title, description) {
+                progress.hidden = true;
+                status.hidden = false;
+                message.textContent = title;
+                detail.textContent = description;
+            }
+
+            function updateResourceStatus() {
+                if (!status.isConnected) {
+                    clearInterval(resourceTimer);
+                    return;
+                }
+
+                resources.hidden = startupStage !== startingBlazor;
+                if (resources.hidden) {
+                    return;
+                }
+
+                const pending = [];
+                for (const [url, name] of bootResources) {
+                    if (performance.getEntriesByName(url, "resource").length === 0) {
+                        pending.push(name);
+                    }
+                }
+
+                if (bootResources.size === 0) {
+                    resources.textContent = "Blazor hasn’t reported any startup resource requests yet.";
+                } else if (pending.length === 0) {
+                    resources.textContent = `Safari recorded a response for all ${bootResources.size} startup resources.`;
+                } else {
+                    const names = pending.slice(0, 5).join(", ");
+                    const remaining = pending.length > 5 ? ` and ${pending.length - 5} more` : "";
+                    resources.textContent = `No response recorded for ${pending.length} of ${bootResources.size}: ${names}${remaining}.`;
+                }
+            }
+
+            const slowStartup = setTimeout(() => {
+                if (status.isConnected) {
+                    showStatus("Robalo is taking longer than expected", startupStage);
+                    updateResourceStatus();
+                    resourceTimer = setInterval(updateResourceStatus, 1000);
+                }
+            }, 30000);
+
+            function showFailure(error) {
+                clearTimeout(slowStartup);
+                clearInterval(resourceTimer);
+                resources.hidden = true;
+                console.error("Robalo startup failed", error);
+                showStatus("Couldn’t start Robalo", error instanceof Error ? error.message : String(error));
+            }
+
+            document.getElementById("startup-retry").addEventListener("click", () => location.reload());
+            script.addEventListener("error", () => showFailure(new Error(`Could not load ${script.src}`)));
+            script.addEventListener("load", async () => {
+                setStartupStage(startingBlazor);
+                try {
+                    await Blazor.start({
+                        loadBootResource(type, name, defaultUri) {
+                            bootResources.set(new URL(defaultUri, document.baseURI).href, name);
+                            return null;
+                        },
+                    });
+                    setStartupStage("Waiting for the first screen.");
+                    clearInterval(resourceTimer);
+                    resources.hidden = true;
+                } catch (error) {
+                    showFailure(error);
+                }
+            });
+        })();
+    </script>
 </body>
 
 </html>

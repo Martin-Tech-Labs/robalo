@@ -8,7 +8,14 @@ public sealed class ControllerClient(HttpClient httpClient)
 {
     internal async Task<ThreadListItem[]> ListThreads()
     {
-        var threadList = await httpClient.GetFromJsonAsync("threads", ControllerJsonContext.Default.ThreadListResponse)
+        var discovery = await httpClient.GetFromJsonAsync(httpClient.BaseAddress, ControllerJsonContext.Default.ServiceDiscoveryResponse);
+        var threadsHref = discovery?.Links?.Threads?.Href;
+        if (string.IsNullOrWhiteSpace(threadsHref))
+        {
+            throw new JsonException("The Controller service discovery response did not include a threads link.");
+        }
+
+        var threadList = await httpClient.GetFromJsonAsync(threadsHref, ControllerJsonContext.Default.ThreadListResponse)
             ?? throw new JsonException("The Controller returned no thread list.");
         var items = await Task.WhenAll(threadList.Embedded.Threads.Select(LoadThread));
         return items.OfType<ThreadListItem>().ToArray();
@@ -45,6 +52,8 @@ public sealed class ControllerClient(HttpClient httpClient)
 
 internal sealed record ThreadListItem(string Id, string Title, DateTimeOffset CreatedOn, DateTimeOffset ModifiedOn);
 
+internal sealed record ServiceDiscoveryResponse([property: JsonPropertyName("_links")] ServiceDiscoveryLinks? Links);
+internal sealed record ServiceDiscoveryLinks(ControllerLink? Threads);
 internal sealed record ThreadListResponse([property: JsonPropertyName("_embedded")] ThreadListEmbedded Embedded);
 internal sealed record ThreadListEmbedded(ThreadResponse[] Threads);
 internal sealed record ThreadResponse(
@@ -63,6 +72,7 @@ internal sealed record MessagePageLinks(ControllerLink First, ControllerLink? Pr
 internal sealed record ControllerLink(string Href);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
+[JsonSerializable(typeof(ServiceDiscoveryResponse))]
 [JsonSerializable(typeof(ThreadListResponse))]
 [JsonSerializable(typeof(MessagePageResponse))]
 internal sealed partial class ControllerJsonContext : JsonSerializerContext
