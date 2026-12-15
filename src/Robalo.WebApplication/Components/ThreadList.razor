@@ -1,61 +1,83 @@
 <section class="threads" aria-labelledby="thread-list-heading">
     <h2 id="thread-list-heading">Threads</h2>
-    <div class="thread-scroll">
-        @if (loadError is not null)
-        {
-            <div class="thread-status thread-error" role="alert">
-                <p class="thread-error-title">Couldn’t load threads.</p>
-                <p class="thread-error-detail">@loadError</p>
-                <button type="button" class="btn btn-sm btn-outline-light" @onclick="LoadThreadsAsync">Retry</button>
-            </div>
-        }
-        else if (threads is null)
-        {
-            <p class="thread-status" role="status">Loading threads…</p>
-        }
-        else if (threads.Length == 0)
-        {
-            <p class="thread-status">No threads yet.</p>
-        }
-        else
-        {
-            <ul>
-                @foreach (var thread in threads)
-                {
-                    <li @key="thread.Id" class="thread-item"
-                        data-expanded="@(expandedThreadId == thread.Id ? "true" : "false")"
-                        data-dismissed="@(dismissedThreadId == thread.Id ? "true" : "false")"
-                        @onmouseenter="() => OnThreadMouseEnter(thread.Id)"
-                        @onmouseleave="() => ClearDismissedOnLeave(thread.Id)">
-                        <div class="thread-header">
-                            <button type="button" class="thread-title">@thread.Title</button>
-                            <button type="button" class="thread-info"
-                                    aria-label="@($"Show details for {thread.Title}")"
-                                    aria-controls="@($"thread-details-{thread.Id}")"
-                                    aria-expanded="@(expandedThreadId == thread.Id ? "true" : "false")"
-                                    @onclick="() => ToggleDetailsAsync(thread.Id)">i</button>
-                        </div>
-                        <div class="thread-details" id="@($"thread-details-{thread.Id}")">
-                            <div class="thread-details-header">
-                                <h3>@thread.Title</h3>
-                                <button type="button" class="thread-close"
-                                        aria-label="@($"Close details for {thread.Title}")"
-                                        @onclick="() => DismissDetails(thread.Id)">
-                                    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                                        <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8"
-                                              stroke-linecap="round" />
-                                    </svg>
-                                </button>
+    <div class="thread-scroll-wrap"
+         data-can-scroll-up="@(canScrollUp ? "true" : "false")"
+         data-can-scroll-down="@(canScrollDown ? "true" : "false")">
+        <div class="thread-scroll" @ref="scrollContainer" @onscroll="HandleScrollAsync">
+            @if (loadError is not null)
+            {
+                <div class="thread-status thread-error" role="alert">
+                    <p class="thread-error-title">Couldn’t load threads.</p>
+                    <p class="thread-error-detail">@loadError</p>
+                    <button type="button" class="btn btn-sm btn-outline-light" @onclick="LoadThreadsAsync">Retry</button>
+                </div>
+            }
+            else if (threads is null)
+            {
+                <p class="thread-status" role="status">Loading threads…</p>
+            }
+            else if (threads.Length == 0)
+            {
+                <p class="thread-status">No threads yet.</p>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var thread in threads)
+                    {
+                        <li @key="thread.Id" class="thread-item"
+                            data-expanded="@(expandedThreadId == thread.Id ? "true" : "false")"
+                            data-dismissed="@(dismissedThreadId == thread.Id ? "true" : "false")"
+                            @onmouseenter="() => OnThreadMouseEnter(thread.Id)"
+                            @onmouseleave="() => ClearDismissedOnLeave(thread.Id)">
+                            <div class="thread-header">
+                                <button type="button" class="thread-title">@thread.Title</button>
+                                <button type="button" class="thread-info"
+                                        aria-label="@($"Show details for {thread.Title}")"
+                                        aria-controls="@($"thread-details-{thread.Id}")"
+                                        aria-expanded="@(expandedThreadId == thread.Id ? "true" : "false")"
+                                        @onclick="() => ToggleDetailsAsync(thread.Id)">i</button>
                             </div>
-                            <dl>
-                                <div><dt>Created</dt><dd>@FormatTimestamp(thread.CreatedOn)</dd></div>
-                                <div><dt>Last Activity</dt><dd>@FormatTimestamp(thread.ModifiedOn)</dd></div>
-                                <div><dt>Thread ID</dt><dd class="thread-id">@thread.Id</dd></div>
-                            </dl>
-                        </div>
-                    </li>
-                }
-            </ul>
-        }
+                            <div class="thread-details" id="@($"thread-details-{thread.Id}")">
+                                <div class="thread-details-header">
+                                    <h3>@thread.Title</h3>
+                                    <button type="button" class="thread-close"
+                                            aria-label="@($"Close details for {thread.Title}")"
+                                            @onclick="() => DismissDetails(thread.Id)">
+                                        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                                            <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8"
+                                                  stroke-linecap="round" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <dl>
+                                    <div><dt>Created</dt><dd>@FormatTimestamp(thread.CreatedOn)</dd></div>
+                                    <div><dt>Last Activity</dt><dd>@FormatTimestamp(thread.ModifiedOn)</dd></div>
+                                    <div><dt>Identifier</dt><dd class="thread-id">@thread.Id</dd></div>
+                                </dl>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+        <button type="button" class="scroll-hint scroll-hint-up"
+                aria-label="More threads above"
+                hidden="@(!canScrollUp)"
+                @onclick="() => ScrollThreadsAsync(-1)">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8"
+                      stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+        </button>
+        <button type="button" class="scroll-hint scroll-hint-down"
+                aria-label="More threads below"
+                hidden="@(!canScrollDown)"
+                @onclick="() => ScrollThreadsAsync(1)">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"
+                      stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+        </button>
     </div>
 </section>

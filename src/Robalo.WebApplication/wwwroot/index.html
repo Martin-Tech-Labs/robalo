@@ -65,6 +65,52 @@
                     const element = document.getElementById(elementId);
                     return element !== null && getComputedStyle(element).display !== "none";
                 },
+                getScrollState(element) {
+                    if (!element) {
+                        return { canScrollUp: false, canScrollDown: false };
+                    }
+
+                    const tolerance = 1;
+                    const maxScrollTop = element.scrollHeight - element.clientHeight;
+                    return {
+                        canScrollUp: element.scrollTop > tolerance,
+                        canScrollDown: element.scrollTop < maxScrollTop - tolerance,
+                    };
+                },
+                scrollByViewport(element, direction) {
+                    if (!element) {
+                        return;
+                    }
+
+                    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                    element.scrollBy({
+                        top: direction * element.clientHeight * 0.8,
+                        behavior: reduceMotion ? "auto" : "smooth",
+                    });
+                },
+                observeScroll(element, dotNetRef) {
+                    if (!element) {
+                        return;
+                    }
+
+                    window.robaloUi.unobserveScroll(element);
+                    const notify = () => {
+                        dotNetRef.invokeMethodAsync("RefreshScrollStateAsync").catch(() => {});
+                    };
+                    const observer = new ResizeObserver(notify);
+                    observer.observe(element);
+                    window.addEventListener("resize", notify);
+                    element.__robaloScrollCleanup = () => {
+                        observer.disconnect();
+                        window.removeEventListener("resize", notify);
+                    };
+                },
+                unobserveScroll(element) {
+                    if (element && element.__robaloScrollCleanup) {
+                        element.__robaloScrollCleanup();
+                        delete element.__robaloScrollCleanup;
+                    }
+                },
             };
 
             function setStartupStage(stage) {

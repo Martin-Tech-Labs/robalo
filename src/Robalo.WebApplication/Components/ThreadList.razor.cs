@@ -1,9 +1,10 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
 namespace Robalo.WebApplication.Components;
 
-public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntime)
+public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntime) : IAsyncDisposable
 {
     private ThreadListItem[]? threads;
     private string? expandedThreadId;
@@ -11,6 +12,11 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
     private string? loadError;
     private bool initialLoadCompleted;
     private bool startupSplashHidden;
+    private ElementReference scrollContainer;
+    private DotNetObjectReference<ThreadList>? scrollWatcher;
+    private bool scrollWatcherAttached;
+    private bool canScrollUp;
+    private bool canScrollDown;
 
     protected override Task OnInitializedAsync() => LoadThreadsAsync();
 
@@ -29,6 +35,88 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
                 // The splash screen is non-critical; keep the app usable if it cannot be hidden.
             }
         }
+
+        if (!scrollWatcherAttached)
+        {
+            scrollWatcherAttached = true;
+            scrollWatcher = DotNetObjectReference.Create(this);
+
+            try
+            {
+                await jsRuntime.InvokeVoidAsync("robaloUi.observeScroll", scrollContainer, scrollWatcher);
+            }
+            catch (JSException)
+            {
+                // Scroll hints are non-critical; leave them hidden if observation fails.
+            }
+        }
+
+        if (await UpdateScrollStateAsync())
+        {
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public async Task RefreshScrollStateAsync()
+    {
+        if (await UpdateScrollStateAsync())
+        {
+            StateHasChanged();
+        }
+    }
+
+    private Task HandleScrollAsync() => UpdateScrollStateAsync();
+
+    private async Task<bool> UpdateScrollStateAsync()
+    {
+        ScrollState state;
+        try
+        {
+            state = await jsRuntime.InvokeAsync<ScrollState>("robaloUi.getScrollState", scrollContainer);
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+
+        if (state.CanScrollUp == canScrollUp && state.CanScrollDown == canScrollDown)
+        {
+            return false;
+        }
+
+        canScrollUp = state.CanScrollUp;
+        canScrollDown = state.CanScrollDown;
+        return true;
+    }
+
+    private async Task ScrollThreadsAsync(int direction)
+    {
+        try
+        {
+            await jsRuntime.InvokeVoidAsync("robaloUi.scrollByViewport", scrollContainer, direction);
+        }
+        catch (JSException)
+        {
+            // Ignore failed scroll requests.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (scrollWatcherAttached)
+        {
+            try
+            {
+                await jsRuntime.InvokeVoidAsync("robaloUi.unobserveScroll", scrollContainer);
+            }
+            catch (Exception exception) when (exception is JSException or ObjectDisposedException)
+            {
+                // The page may already be unloading.
+            }
+        }
+
+        scrollWatcher?.Dispose();
     }
 
     private async Task LoadThreadsAsync()
@@ -138,4 +226,6 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
 
     private static string FormatAgo(int count, string unit) =>
         $"{count} {unit}{(count == 1 ? string.Empty : "s")} ago";
+
+    private sealed record ScrollState(bool CanScrollUp, bool CanScrollDown);
 }
