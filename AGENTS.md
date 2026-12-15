@@ -40,6 +40,8 @@ To maintain code quality and project stability, all AI coding assistants should 
 
 ## 🛠 Coding Standards
 
+- [ ] **Minimal Code & Deliberate Workarounds**: Keep code clean and minimal, and treat workarounds as deliberate tradeoffs rather than defaults. Every workaround raises code complexity, adds code that must be maintained and tested, and risks clashing with future changes. Before working around another component, verify how that component actually behaves—if the issue belongs upstream or reflects a contract violation, prefer fixing it at the source and letting invalid inputs fail loudly. Any workaround that remains must have a clear justification showing why its benefit outweighs its cost.
+- [ ] **Clean Contracts & Constructor Injection**: Prefer explicit, clean contracts and constructor injection over property injection. Avoid nullable properties for required dependencies or state, and avoid methods that accept `null` parameters—use separate focused methods or non-nullable inputs instead.
 - [ ] **Synthesized Assets**: When adding simple assets (like UI sounds), prefer browser-native APIs (e.g., Web Audio API) over external binary files to keep the repo lightweight.
 - [ ] **CSS Hygiene**: Keep all `@import` statements at the very top of CSS files to avoid build warnings.
 - [ ] **Testing Protocol**:

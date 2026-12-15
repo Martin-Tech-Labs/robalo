@@ -83,6 +83,24 @@ ul {
     color: #b6c6d6;
 }
 
+.thread-error {
+    display: grid;
+    gap: 0.65rem;
+    justify-items: start;
+}
+
+.thread-error-title {
+    margin: 0;
+    color: #eef4fa;
+    font-weight: 600;
+}
+
+.thread-error-detail {
+    margin: 0;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
 .thread-details {
     display: none;
     margin: 0.25rem 0 0.4rem;

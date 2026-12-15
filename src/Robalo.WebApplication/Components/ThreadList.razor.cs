@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 
 namespace Robalo.WebApplication.Components;
 
@@ -7,17 +6,22 @@ public partial class ThreadList(ControllerClient controller)
 {
     private ThreadListItem[]? threads;
     private string? expandedThreadId;
-    private bool loadFailed;
+    private string? loadError;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadThreadsAsync();
+
+    private async Task LoadThreadsAsync()
     {
+        loadError = null;
+        threads = null;
+
         try
         {
             threads = await controller.ListThreads();
         }
-        catch (Exception exception) when (exception is HttpRequestException or JsonException or TaskCanceledException)
+        catch (Exception exception)
         {
-            loadFailed = true;
+            loadError = ControllerClient.FormatError(exception);
         }
     }
 

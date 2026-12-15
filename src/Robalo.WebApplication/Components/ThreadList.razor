@@ -1,9 +1,13 @@
 <section class="threads" aria-labelledby="thread-list-heading">
     <h2 id="thread-list-heading">Threads</h2>
     <div class="thread-scroll">
-        @if (loadFailed)
+        @if (loadError is not null)
         {
-            <p class="thread-status" role="alert">Couldn’t load threads.</p>
+            <div class="thread-status thread-error" role="alert">
+                <p class="thread-error-title">Couldn’t load threads.</p>
+                <p class="thread-error-detail">@loadError</p>
+                <button type="button" class="btn btn-sm btn-outline-light" @onclick="LoadThreadsAsync">Retry</button>
+            </div>
         }
         else if (threads is null)
         {
