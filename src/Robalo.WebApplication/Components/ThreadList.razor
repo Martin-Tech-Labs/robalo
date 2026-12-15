@@ -1,8 +1,3 @@
-@using Microsoft.Extensions.Logging
-@inject ControllerClient Controller
-@inject IJSRuntime JavaScript
-@inject ILogger<ThreadList> Logger
-
 <section class="threads" aria-labelledby="thread-list-heading" @ref="threadList">
     <h2 id="thread-list-heading">Threads</h2>
     <div class="thread-scroll" data-thread-scroll>
@@ -26,8 +21,8 @@
                     <li @key="thread.Id">
                         <button type="button" class="thread-title"
                                 data-thread-id="@thread.Id"
-                                data-created-on="@(thread.CreatedOn.ToLocalTime().ToString("g"))"
-                                data-modified-on="@(thread.ModifiedOn.ToLocalTime().ToString("g"))"
+                                data-created-on="@FormatDate(thread.CreatedOn)"
+                                data-modified-on="@FormatDate(thread.ModifiedOn)"
                                 aria-controls="thread-details" aria-expanded="false">@thread.Title</button>
                     </li>
                 }
@@ -43,37 +38,3 @@
         </dl>
     </div>
 </section>
-
-@code {
-    private ElementReference threadList;
-    private ThreadListItem[]? threads;
-    private bool loadFailed;
-
-    protected override async Task OnInitializedAsync()
-    {
-        try
-        {
-            threads = await Controller.ListThreads();
-        }
-        catch (Exception exception) when (exception is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
-        {
-            loadFailed = true;
-        }
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            try
-            {
-                await using var module = await JavaScript.InvokeAsync<IJSObjectReference>("import", "./js/thread-list.js");
-                await module.InvokeVoidAsync("initialize", threadList);
-            }
-            catch (JSException exception)
-            {
-                Logger.LogWarning(exception, "Could not initialize the thread details preview.");
-            }
-        }
-    }
-}

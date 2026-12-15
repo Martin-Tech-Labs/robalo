@@ -4,9 +4,9 @@ using System.Text.Json.Serialization;
 
 namespace Robalo.WebApplication;
 
-internal sealed class ControllerClient(HttpClient httpClient)
+public sealed class ControllerClient(HttpClient httpClient)
 {
-    public async Task<ThreadListItem[]> ListThreads()
+    internal async Task<ThreadListItem[]> ListThreads()
     {
         var threadList = await httpClient.GetFromJsonAsync("threads", ControllerJsonContext.Default.ThreadListResponse)
             ?? throw new JsonException("The Controller returned no thread list.");
