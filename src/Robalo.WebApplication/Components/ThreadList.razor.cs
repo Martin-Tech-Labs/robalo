@@ -38,7 +38,9 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
 
         try
         {
-            threads = await controller.ListThreads();
+            threads = (await controller.ListThreads())
+                .OrderByDescending(thread => thread.ModifiedOn)
+                .ToArray();
         }
         catch (Exception exception)
         {
@@ -108,6 +110,32 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
         }
     }
 
-    private static string FormatDate(DateTimeOffset date) =>
-        date.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+    private static string FormatTimestamp(DateTimeOffset date)
+    {
+        var elapsed = DateTimeOffset.UtcNow - date.ToUniversalTime();
+        if (elapsed < TimeSpan.Zero || elapsed >= TimeSpan.FromDays(7))
+        {
+            return date.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+        }
+
+        if (elapsed.TotalDays >= 1)
+        {
+            return FormatAgo((int)elapsed.TotalDays, "day");
+        }
+
+        if (elapsed.TotalHours >= 1)
+        {
+            return FormatAgo((int)elapsed.TotalHours, "hour");
+        }
+
+        if (elapsed.TotalMinutes >= 1)
+        {
+            return FormatAgo((int)elapsed.TotalMinutes, "minute");
+        }
+
+        return FormatAgo(Math.Max(1, (int)elapsed.TotalSeconds), "second");
+    }
+
+    private static string FormatAgo(int count, string unit) =>
+        $"{count} {unit}{(count == 1 ? string.Empty : "s")} ago";
 }
