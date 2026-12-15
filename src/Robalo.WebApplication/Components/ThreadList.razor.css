@@ -84,19 +84,25 @@ ul {
 }
 
 .thread-details {
-    position: fixed;
-    inset: auto;
-    width: min(23rem, calc(100vw - 1rem));
-    max-height: min(24rem, calc(100dvh - 1rem));
-    overflow: auto;
-    box-sizing: border-box;
-    margin: 0;
+    display: none;
+    margin: 0.25rem 0 0.4rem;
     padding: 1rem;
     border: 1px solid #cedce9;
     border-radius: 0.65rem;
     background: #fff;
     color: #17283b;
     box-shadow: 0 0.5rem 1.6rem #17283b26;
+}
+
+.thread-title:focus-visible + .thread-details,
+.thread-title[aria-expanded="true"] + .thread-details {
+    display: block;
+}
+
+@media (hover: hover) {
+    li:hover > .thread-details {
+        display: block;
+    }
 }
 
 .thread-details h3 {

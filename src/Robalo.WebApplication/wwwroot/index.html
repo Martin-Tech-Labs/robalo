@@ -29,6 +29,7 @@
                 <p id="startup-detail" class="text-break"></p>
             </div>
             <p id="startup-resources" class="text-break" hidden></p>
+            <p id="startup-runtime" class="text-break" hidden></p>
             <button id="startup-retry" type="button" class="btn btn-primary">Retry</button>
         </div>
     </div>
@@ -47,10 +48,12 @@
             const message = document.getElementById("startup-message");
             const detail = document.getElementById("startup-detail");
             const resources = document.getElementById("startup-resources");
+            const runtimeProbe = document.getElementById("startup-runtime");
             const bootResources = new Map();
             const startingBlazor = "Starting Blazor.";
             let startupStage = "Loading the Blazor script.";
             let resourceTimer;
+            let runtimeUrl;
 
             function setStartupStage(stage) {
                 startupStage = stage;
@@ -87,11 +90,19 @@
                 if (bootResources.size === 0) {
                     resources.textContent = "Blazor hasn’t reported any startup resource requests yet.";
                 } else if (pending.length === 0) {
-                    resources.textContent = `Safari recorded a response for all ${bootResources.size} startup resources.`;
+                    resources.textContent = `${navigator.userAgent} recorded a response for all ${bootResources.size} startup resources.`;
                 } else {
                     const names = pending.slice(0, 5).join(", ");
                     const remaining = pending.length > 5 ? ` and ${pending.length - 5} more` : "";
                     resources.textContent = `No response recorded for ${pending.length} of ${bootResources.size}: ${names}${remaining}.`;
+                }
+
+                if (runtimeUrl && runtimeProbe.hidden && performance.getEntriesByName(runtimeUrl, "resource").length > 0) {
+                    runtimeProbe.hidden = false; navigator.userAgent
+                    runtimeProbe.textContent = `${navigator.userAgent} is still waiting for the dotnet.js import.`;
+                    import(runtimeUrl).then(
+                        () => { runtimeProbe.textContent = `${navigator.userAgent} imported and evaluated dotnet.js.`; },
+                        error => { runtimeProbe.textContent = `${navigator.userAgent} could not import dotnet.js: ${error.message}`; });
                 }
             }
 
@@ -107,6 +118,7 @@
                 clearTimeout(slowStartup);
                 clearInterval(resourceTimer);
                 resources.hidden = true;
+                runtimeProbe.hidden = true;
                 console.error("Robalo startup failed", error);
                 showStatus("Couldn’t start Robalo", error instanceof Error ? error.message : String(error));
             }
@@ -116,15 +128,23 @@
             script.addEventListener("load", async () => {
                 setStartupStage(startingBlazor);
                 try {
+                    const importMap = document.querySelector('script[type="importmap"]');
+                    const imports = JSON.parse(importMap?.textContent || "{}").imports ?? {};
                     await Blazor.start({
                         loadBootResource(type, name, defaultUri) {
-                            bootResources.set(new URL(defaultUri, document.baseURI).href, name);
+                            const resourceUri = imports[`./${defaultUri}`] ?? defaultUri;
+                            const url = new URL(resourceUri, document.baseURI).href;
+                            bootResources.set(url, name);
+                            if (type === "dotnetjs") {
+                                runtimeUrl = url;
+                            }
                             return null;
                         },
                     });
                     setStartupStage("Waiting for the first screen.");
                     clearInterval(resourceTimer);
                     resources.hidden = true;
+                    runtimeProbe.hidden = true;
                 } catch (error) {
                     showFailure(error);
                 }

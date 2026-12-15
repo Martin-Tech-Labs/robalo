@@ -1,17 +1,12 @@
 using System.Globalization;
 using System.Text.Json;
-using Microsoft.AspNetCore.Components;
-using Microsoft.JSInterop;
 
 namespace Robalo.WebApplication.Components;
 
-public partial class ThreadList(
-    ControllerClient controller,
-    IJSRuntime javaScript,
-    ILogger<ThreadList> logger)
+public partial class ThreadList(ControllerClient controller)
 {
-    private ElementReference threadList;
     private ThreadListItem[]? threads;
+    private string? expandedThreadId;
     private bool loadFailed;
 
     protected override async Task OnInitializedAsync()
@@ -26,21 +21,8 @@ public partial class ThreadList(
         }
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            try
-            {
-                await using var module = await javaScript.InvokeAsync<IJSObjectReference>("import", "./js/thread-list.js");
-                await module.InvokeVoidAsync("initialize", threadList);
-            }
-            catch (JSException exception)
-            {
-                logger.LogWarning(exception, "Could not initialize the thread details preview.");
-            }
-        }
-    }
+    private void ToggleDetails(string threadId) =>
+        expandedThreadId = expandedThreadId == threadId ? null : threadId;
 
     private static string FormatDate(DateTimeOffset date) =>
         date.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);

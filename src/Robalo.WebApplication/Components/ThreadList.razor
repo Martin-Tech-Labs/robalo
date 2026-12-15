@@ -1,6 +1,6 @@
-<section class="threads" aria-labelledby="thread-list-heading" @ref="threadList">
+<section class="threads" aria-labelledby="thread-list-heading">
     <h2 id="thread-list-heading">Threads</h2>
-    <div class="thread-scroll" data-thread-scroll>
+    <div class="thread-scroll">
         @if (loadFailed)
         {
             <p class="thread-status" role="alert">Couldn’t load threads.</p>
@@ -20,21 +20,20 @@
                 {
                     <li @key="thread.Id">
                         <button type="button" class="thread-title"
-                                data-thread-id="@thread.Id"
-                                data-created-on="@FormatDate(thread.CreatedOn)"
-                                data-modified-on="@FormatDate(thread.ModifiedOn)"
-                                aria-controls="thread-details" aria-expanded="false">@thread.Title</button>
+                                aria-controls="@($"thread-details-{thread.Id}")"
+                                aria-expanded="@(expandedThreadId == thread.Id ? "true" : "false")"
+                                @onclick="() => ToggleDetails(thread.Id)">@thread.Title</button>
+                        <div class="thread-details" id="@($"thread-details-{thread.Id}")">
+                            <h3>@thread.Title</h3>
+                            <dl>
+                                <div><dt>Created On</dt><dd>@FormatDate(thread.CreatedOn)</dd></div>
+                                <div><dt>Modified On</dt><dd>@FormatDate(thread.ModifiedOn)</dd></div>
+                                <div><dt>Thread ID</dt><dd class="thread-id">@thread.Id</dd></div>
+                            </dl>
+                        </div>
                     </li>
                 }
             </ul>
         }
-    </div>
-    <div class="thread-details" id="thread-details" popover="auto" role="tooltip" hidden>
-        <h3 data-detail="title"></h3>
-        <dl>
-            <div><dt>Created On</dt><dd data-detail="created"></dd></div>
-            <div><dt>Modified On</dt><dd data-detail="modified"></dd></div>
-            <div><dt>Thread ID</dt><dd class="thread-id" data-detail="id"></dd></div>
-        </dl>
     </div>
 </section>
