@@ -40,6 +40,19 @@
             }
         },
         {
+            "name": "👀 Watch Controller",
+            "type": "node-terminal",
+            "request": "launch",
+            "command": "dotnet watch --project src/Robalo.Controller.Api",
+            "cwd": "${workspaceFolder}",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development",
+                "ASPNETCORE_URLS": "http://*:5010/",
+                "ASPNETCORE_PATHBASE": "/controller",
+                "ROBALO_PASSWORD": "12345678"
+            }
+        },
+        {
             "name": "📱 Run Web App",
             "type": "coreclr",
             "request": "launch",
