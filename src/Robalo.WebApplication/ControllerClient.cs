@@ -1,4 +1,5 @@
 using System.Net.ServerSentEvents;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
@@ -13,6 +14,13 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
     internal event Action<StreamMessage>? MessageReceived;
 
     internal void StartMessageSubscription() => subscription ??= ReceiveMessagesAsync(subscriptionCancellation.Token);
+
+    internal IDisposable SubscribeThreadEvents(Uri eventsHref, Action<StreamMessage> onMessage)
+    {
+        var cancellation = new CancellationTokenSource();
+        _ = ReceiveThreadMessagesAsync(eventsHref, onMessage, cancellation);
+        return new EventSubscription(cancellation);
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -35,21 +43,8 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
                 var eventsHref = discovery.Links?.Events?.Href
                     ?? throw new JsonException("The Controller service discovery response did not include a message events link.");
 
-                using var request = new HttpRequestMessage(HttpMethod.Get, eventsHref);
-                request.Headers.Accept.ParseAdd("text/event-stream");
-                request.SetBrowserResponseStreamingEnabled(true);
-                using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-                response.EnsureSuccessStatusCode();
-                if (response.Content.Headers.ContentType?.MediaType != "text/event-stream")
+                await foreach (var message in ReadEventsAsync(eventsHref, cancellationToken))
                 {
-                    throw new HttpRequestException("The Controller message stream did not return text/event-stream.");
-                }
-
-                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-                await foreach (var item in SseParser.Create(stream).EnumerateAsync(cancellationToken))
-                {
-                    var message = JsonSerializer.Deserialize(item.Data, ControllerJsonContext.Default.StreamMessage)
-                        ?? throw new JsonException("The Controller message stream returned an empty message.");
                     NotifyMessageReceived(message);
                 }
             }
@@ -70,6 +65,85 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
             {
                 return;
             }
+        }
+    }
+
+    private async Task ReceiveThreadMessagesAsync(
+        Uri eventsHref,
+        Action<StreamMessage> onMessage,
+        CancellationTokenSource cancellation)
+    {
+        var cancellationToken = cancellation.Token;
+        var nextEventsHref = eventsHref;
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await foreach (var message in ReadEventsAsync(nextEventsHref, cancellationToken))
+                    {
+                        nextEventsHref = message.Links.Events.Href;
+
+                        try
+                        {
+                            onMessage(message);
+                        }
+                        catch (Exception exception)
+                        {
+                            logger.LogWarning(exception, "A Controller thread message subscriber failed.");
+                        }
+                    }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException or OperationCanceledException)
+                {
+                    logger.LogWarning(exception, "The Controller thread message stream was interrupted.");
+                }
+
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "The Controller thread message subscription failed.");
+        }
+        finally
+        {
+            cancellation.Dispose();
+        }
+    }
+
+    private async IAsyncEnumerable<StreamMessage> ReadEventsAsync(
+        Uri eventsHref,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, eventsHref);
+        request.Headers.Accept.ParseAdd("text/event-stream");
+        request.SetBrowserResponseStreamingEnabled(true);
+        using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentType?.MediaType != "text/event-stream")
+        {
+            throw new HttpRequestException("The Controller message stream did not return text/event-stream.");
+        }
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await foreach (var item in SseParser.Create(stream).EnumerateAsync(cancellationToken))
+        {
+            var message = JsonSerializer.Deserialize(item.Data, ControllerJsonContext.Default.StreamMessage)
+                ?? throw new JsonException("The Controller message stream returned an empty message.");
+            yield return message;
         }
     }
 
@@ -212,6 +286,28 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         }
     }
 
+    private sealed class EventSubscription(CancellationTokenSource cancellation) : IDisposable
+    {
+        private int disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref disposed, 1) != 0)
+            {
+                return;
+            }
+
+            try
+            {
+                cancellation.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The background subscription already completed and disposed its source.
+            }
+        }
+    }
+
     private static async Task<string> ReadBodySnippetAsync(HttpContent content, CancellationToken cancellationToken)
     {
         try
@@ -238,9 +334,10 @@ internal sealed record StreamMessage(
     string EventType,
     string Content,
     DateTimeOffset CreatedOn,
+    string? Model,
     string? RepliedToMessageId,
-    [property: JsonPropertyName("_links")] StreamMessageLinks Links);
-internal sealed record StreamMessageLinks(ControllerLink Thread);
+    [property: JsonPropertyName("_links")] MessageLinks Links);
+internal sealed record MessageLinks(ControllerLink Thread, ControllerLink Events);
 internal sealed record ThreadListResponse([property: JsonPropertyName("_embedded")] ThreadListEmbedded Embedded);
 internal sealed record ThreadListEmbedded(ThreadResponse[] Threads);
 internal sealed record ThreadResponse(
@@ -254,7 +351,14 @@ internal sealed record MessagePageResponse(
     [property: JsonPropertyName("_embedded")] MessagePageEmbedded Embedded,
     [property: JsonPropertyName("_links")] MessagePageLinks Links);
 internal sealed record MessagePageEmbedded(MessageResponse[] Messages);
-internal sealed record MessageResponse(string MessageId, long MessageNumber, string EventType, string Content, DateTimeOffset CreatedOn, string? Model);
+internal sealed record MessageResponse(
+    string MessageId,
+    long MessageNumber,
+    string EventType,
+    string Content,
+    DateTimeOffset CreatedOn,
+    string? Model,
+    [property: JsonPropertyName("_links")] MessageLinks Links);
 internal sealed record MessagePageLinks(ControllerLink First, ControllerLink? Prev);
 internal sealed record ControllerLink(Uri Href);
 
