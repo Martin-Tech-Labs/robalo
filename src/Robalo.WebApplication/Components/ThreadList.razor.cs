@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -316,34 +315,11 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
         return ((char)('A' + letterIndex), hash % ThreadColorCount);
     }
 
-    private static string FormatTimestamp(DateTimeOffset date)
-    {
-        var elapsed = DateTimeOffset.UtcNow - date.ToUniversalTime();
-        if (elapsed < TimeSpan.Zero || elapsed >= TimeSpan.FromDays(7))
-        {
-            return date.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
-        }
+    private static bool IsRelativeTimestamp(DateTimeOffset date) =>
+        TimestampFormatter.IsRelative(date, DateTimeOffset.UtcNow);
 
-        if (elapsed.TotalDays >= 1)
-        {
-            return FormatAgo((int)elapsed.TotalDays, "day");
-        }
-
-        if (elapsed.TotalHours >= 1)
-        {
-            return FormatAgo((int)elapsed.TotalHours, "hour");
-        }
-
-        if (elapsed.TotalMinutes >= 1)
-        {
-            return FormatAgo((int)elapsed.TotalMinutes, "minute");
-        }
-
-        return FormatAgo(Math.Max(1, (int)elapsed.TotalSeconds), "second");
-    }
-
-    private static string FormatAgo(int count, string unit) =>
-        $"{count} {unit}{(count == 1 ? string.Empty : "s")} ago";
+    private static string FormatTimestamp(DateTimeOffset date) =>
+        TimestampFormatter.Format(date, DateTimeOffset.UtcNow);
 
     private sealed record ScrollState(bool CanScrollUp, bool CanScrollDown);
 }

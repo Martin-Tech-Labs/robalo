@@ -254,7 +254,7 @@ internal sealed record MessagePageResponse(
     [property: JsonPropertyName("_embedded")] MessagePageEmbedded Embedded,
     [property: JsonPropertyName("_links")] MessagePageLinks Links);
 internal sealed record MessagePageEmbedded(MessageResponse[] Messages);
-internal sealed record MessageResponse(string MessageId, long MessageNumber, string EventType, string Content, string? Model);
+internal sealed record MessageResponse(string MessageId, long MessageNumber, string EventType, string Content, DateTimeOffset CreatedOn, string? Model);
 internal sealed record MessagePageLinks(ControllerLink First, ControllerLink? Prev);
 internal sealed record ControllerLink(Uri Href);
 

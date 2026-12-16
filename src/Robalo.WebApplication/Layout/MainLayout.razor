@@ -1,15 +1,16 @@
 ﻿@using Robalo.WebApplication.Components
 @inherits LayoutComponentBase
-<div class="page" style="@($"--sidebar-width: {sidebarWidth}px")"
+<div class="page" @ref="pageContainer" style="@($"--sidebar-width: {sidebarWidth}px")"
      @onpointerup="EndResize" @onpointercancel="EndResize" @onpointerleave="EndResize">
     <div class="sidebar" id="thread-sidebar">
         <ThreadList ThreadSelected="SelectThread" SelectedThreadId="@selectedThread?.Id" />
     </div>
 
-    <div class="sidebar-divider" role="separator" tabindex="0" aria-label="Thread sidebar width"
+    <div class="sidebar-divider" @ref="divider"
+         role="separator" tabindex="0" aria-label="Thread sidebar width"
          aria-orientation="vertical" aria-controls="thread-sidebar"
-         aria-valuemin="@MinimumSidebarWidth" aria-valuemax="@MaximumSidebarWidth" aria-valuenow="@sidebarWidth"
-         @onpointerdown="BeginResize" @onpointermove="ResizeSidebar" @onkeydown="ResizeWithKeyboard"></div>
+         aria-valuemin="@MinimumSidebarWidth" aria-valuemax="@maxSidebarWidth" aria-valuenow="@sidebarWidth"
+         @onpointerdown="BeginResizeAsync" @onpointermove="ResizeSidebar" @onkeydown="ResizeWithKeyboardAsync"></div>
 
     <main>
         <article class="content px-4">

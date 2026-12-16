@@ -111,6 +111,13 @@
                         delete element.__robaloScrollCleanup;
                     }
                 },
+                getSidebarMaxWidth(page, divider) {
+                    if (!page || !divider) {
+                        return 0;
+                    }
+
+                    return Math.max(0, page.clientWidth - divider.offsetWidth);
+                },
             };
 
             function setStartupStage(stage) {

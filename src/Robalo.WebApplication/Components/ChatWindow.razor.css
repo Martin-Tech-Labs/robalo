@@ -67,6 +67,14 @@ h1 {
     overflow-wrap: anywhere;
 }
 
+.chat-message-header ::deep .chat-message-time {
+    margin-inline-start: auto;
+    color: #5d7185;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
 .chat-message-content {
     overflow-x: auto;
     overflow-wrap: anywhere;

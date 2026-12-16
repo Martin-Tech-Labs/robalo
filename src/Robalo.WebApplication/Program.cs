@@ -29,6 +29,7 @@ if (controllerUri.Scheme != Uri.UriSchemeHttp && controllerUri.Scheme != Uri.Uri
 
 builder.Services.AddScoped(_ => new HttpClient());
 builder.Services.AddSingleton(new ControllerOptions(controllerUri));
+builder.Services.AddSingleton<RelativeTimeService>();
 builder.Services.AddScoped<ControllerClient>();
 
 await using var host = builder.Build();

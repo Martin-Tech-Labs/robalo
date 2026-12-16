@@ -56,8 +56,32 @@
                                     </button>
                                 </div>
                                 <dl>
-                                    <div><dt>Last Activity</dt><dd>@FormatTimestamp(thread.ModifiedOn)</dd></div>
-                                    <div><dt>Created</dt><dd>@FormatTimestamp(thread.CreatedOn)</dd></div>
+                                    <div>
+                                        <dt>Last Activity</dt>
+                                        <dd>
+                                            @if (IsRelativeTimestamp(thread.ModifiedOn))
+                                            {
+                                                <RelativeTimestamp Value="@thread.ModifiedOn" />
+                                            }
+                                            else
+                                            {
+                                                @FormatTimestamp(thread.ModifiedOn)
+                                            }
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt>Created</dt>
+                                        <dd>
+                                            @if (IsRelativeTimestamp(thread.CreatedOn))
+                                            {
+                                                <RelativeTimestamp Value="@thread.CreatedOn" />
+                                            }
+                                            else
+                                            {
+                                                @FormatTimestamp(thread.CreatedOn)
+                                            }
+                                        </dd>
+                                    </div>
                                     <div><dt>Identifier</dt><dd class="thread-id">@thread.Id</dd></div>
                                 </dl>
                             </div>
