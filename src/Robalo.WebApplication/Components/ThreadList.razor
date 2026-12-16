@@ -38,7 +38,9 @@
                                         aria-controls="@($"thread-details-{thread.Id}")"
                                         aria-expanded="@(expandedThreadId == thread.Id ? "true" : "false")"
                                         @onclick="() => ToggleDetailsAsync(thread.Id)">@badge.Letter</button>
-                                <button type="button" class="thread-title">@thread.Title</button>
+                                <button type="button" class="thread-title"
+                                        aria-current="@(SelectedThreadId == thread.Id ? "true" : null)"
+                                        @onclick="() => ThreadSelected.InvokeAsync(thread)">@thread.Title</button>
                             </div>
                             <div class="thread-details" id="@($"thread-details-{thread.Id}")">
                                 <div class="thread-details-header">

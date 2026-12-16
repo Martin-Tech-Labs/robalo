@@ -22,6 +22,12 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
     private bool canScrollUp;
     private bool canScrollDown;
 
+    [Parameter]
+    public EventCallback<ThreadListItem> ThreadSelected { get; set; }
+
+    [Parameter]
+    public string? SelectedThreadId { get; set; }
+
     protected override Task OnInitializedAsync()
     {
         controller.MessageReceived += OnMessageReceived;

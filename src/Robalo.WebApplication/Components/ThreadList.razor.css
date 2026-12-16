@@ -167,7 +167,8 @@ ul {
     white-space: nowrap;
 }
 
-.thread-title:hover {
+.thread-title:hover,
+.thread-title[aria-current="true"] {
     background: #2a4057;
 }
 

@@ -109,6 +109,28 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
     internal async Task<ThreadListItem?> GetThreadAsync(Uri href, CancellationToken cancellationToken) =>
         await LoadThread(await GetJsonAsync(href, ControllerJsonContext.Default.ThreadResponse, cancellationToken), cancellationToken);
 
+    internal async Task<MessageResponse[]> GetLatestMessagesAsync(Uri messagesHref, int count, CancellationToken cancellationToken)
+    {
+        var messages = new Dictionary<string, MessageResponse>();
+        Uri? pageHref = messagesHref;
+        while (messages.Count < count && pageHref is not null)
+        {
+            var page = await GetMessages(pageHref, cancellationToken);
+            foreach (var message in page.Embedded.Messages)
+            {
+                messages.TryAdd(message.MessageId, message);
+            }
+
+            pageHref = page.Links.Prev?.Href;
+        }
+
+        return messages.Values
+            .OrderByDescending(message => message.MessageNumber)
+            .Take(count)
+            .OrderBy(message => message.MessageNumber)
+            .ToArray();
+    }
+
     internal static string FormatError(Exception exception)
     {
         var messages = new List<string>();
@@ -136,7 +158,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
 
         if (!string.IsNullOrWhiteSpace(thread.Title))
         {
-            return new ThreadListItem(thread.ThreadId, thread.Title, thread.CreatedOn, thread.ModifiedOn);
+            return new ThreadListItem(thread.ThreadId, thread.Title, thread.CreatedOn, thread.ModifiedOn, thread.Links.Messages.Href);
         }
 
         if (page.Links.Prev is not null)
@@ -147,7 +169,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         var title = page.Embedded.Messages.FirstOrDefault()?.Content;
         return string.IsNullOrWhiteSpace(title)
             ? null
-            : new ThreadListItem(thread.ThreadId, title, thread.CreatedOn, thread.ModifiedOn);
+            : new ThreadListItem(thread.ThreadId, title, thread.CreatedOn, thread.ModifiedOn, thread.Links.Messages.Href);
     }
 
     private Task<MessagePageResponse> GetMessages(Uri href, CancellationToken cancellationToken) =>
@@ -205,7 +227,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
     }
 }
 
-internal sealed record ThreadListItem(string Id, string Title, DateTimeOffset CreatedOn, DateTimeOffset ModifiedOn);
+public sealed record ThreadListItem(string Id, string Title, DateTimeOffset CreatedOn, DateTimeOffset ModifiedOn, Uri MessagesHref);
 
 internal sealed record ServiceDiscoveryResponse([property: JsonPropertyName("_links")] ServiceDiscoveryLinks? Links);
 internal sealed record ServiceDiscoveryLinks(ControllerLink? Threads, ControllerLink? Events);
@@ -232,7 +254,7 @@ internal sealed record MessagePageResponse(
     [property: JsonPropertyName("_embedded")] MessagePageEmbedded Embedded,
     [property: JsonPropertyName("_links")] MessagePageLinks Links);
 internal sealed record MessagePageEmbedded(MessageResponse[] Messages);
-internal sealed record MessageResponse(string Content);
+internal sealed record MessageResponse(string MessageId, long MessageNumber, string EventType, string Content, string? Model);
 internal sealed record MessagePageLinks(ControllerLink First, ControllerLink? Prev);
 internal sealed record ControllerLink(Uri Href);
 

@@ -2,12 +2,25 @@
 @inherits LayoutComponentBase
 <div class="page">
     <div class="sidebar">
-        <ThreadList />
+        <ThreadList ThreadSelected="SelectThread" SelectedThreadId="@selectedThread?.Id" />
     </div>
 
     <main>
         <article class="content px-4">
-            @Body
+            @if (selectedThread is { } thread)
+            {
+                <ChatWindow @key="thread.Id" Thread="thread" />
+            }
+            else
+            {
+                @Body
+            }
         </article>
     </main>
 </div>
+
+@code {
+    private ThreadListItem? selectedThread;
+
+    private void SelectThread(ThreadListItem thread) => selectedThread = thread;
+}

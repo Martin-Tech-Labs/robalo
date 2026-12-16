@@ -1,0 +1,52 @@
+<section class="chat" aria-labelledby="chat-heading">
+    <h1 id="chat-heading">@Thread.Title</h1>
+
+    @if (loadError is not null)
+    {
+        <div role="alert">
+            <p>Couldn’t load the conversation.</p>
+            <p>@loadError</p>
+            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="LoadMessagesAsync">Retry</button>
+        </div>
+    }
+    else if (messages is null)
+    {
+        <p role="status">Loading messages…</p>
+    }
+    else if (messages.Length == 0)
+    {
+        <p>No messages yet.</p>
+    }
+    else
+    {
+        <div class="chat-history" tabindex="0" role="region" aria-label="Messages">
+            <ol class="chat-messages">
+                @foreach (var message in messages)
+                {
+                    <li @key="message.MessageId">
+                        @if (message.EventType == "BreakMessageAdded")
+                        {
+                            <div class="chat-break" role="separator" aria-label="Break">
+                                <span aria-hidden="true">Break</span>
+                            </div>
+                        }
+                        else
+                        {
+                            var (label, style) = GetMessagePresentation(message.EventType);
+                            <div class="chat-message @style">
+                                <div class="chat-message-header">
+                                    <strong>@label</strong>
+                                    @if (!string.IsNullOrWhiteSpace(message.Model))
+                                    {
+                                        <span class="chat-model">@message.Model</span>
+                                    }
+                                </div>
+                                <div class="chat-message-content">@message.Content</div>
+                            </div>
+                        }
+                    </li>
+                }
+            </ol>
+        </div>
+    }
+</section>
