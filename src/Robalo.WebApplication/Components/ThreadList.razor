@@ -12,7 +12,7 @@
                     <button type="button" class="btn btn-sm btn-outline-light" @onclick="LoadThreadsAsync">Retry</button>
                 </div>
             }
-            else if (threads is null)
+            else if (!initialLoadCompleted || threads is null)
             {
                 <p class="thread-status" role="status">Loading threads…</p>
             }
@@ -25,7 +25,7 @@
                 <ul>
                     @foreach (var thread in threads)
                     {
-                        <li @key="thread.Id" class="thread-item"
+                        <li @key="thread.Id" class="thread-item @(liveThreadIds.Contains(thread.Id) ? "thread-item--new" : null)"
                             data-expanded="@(expandedThreadId == thread.Id ? "true" : "false")"
                             data-dismissed="@(dismissedThreadId == thread.Id ? "true" : "false")"
                             @onmouseenter="() => OnThreadMouseEnter(thread.Id)"

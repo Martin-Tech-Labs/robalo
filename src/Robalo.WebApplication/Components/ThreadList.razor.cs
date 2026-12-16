@@ -4,8 +4,11 @@ using Microsoft.JSInterop;
 
 namespace Robalo.WebApplication.Components;
 
-public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntime) : IAsyncDisposable
+public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntime, ILogger<ThreadList> logger) : IAsyncDisposable
 {
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly Dictionary<string, DateTimeOffset> pendingThreads = new();
+    private readonly HashSet<string> liveThreadIds = new();
     private ThreadListItem[]? threads;
     private string? expandedThreadId;
     private string? dismissedThreadId;
@@ -18,7 +21,11 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
     private bool canScrollUp;
     private bool canScrollDown;
 
-    protected override Task OnInitializedAsync() => LoadThreadsAsync();
+    protected override Task OnInitializedAsync()
+    {
+        controller.MessageReceived += OnMessageReceived;
+        return LoadThreadsAsync();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -104,6 +111,9 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
 
     public async ValueTask DisposeAsync()
     {
+        controller.MessageReceived -= OnMessageReceived;
+        await lifetime.CancelAsync();
+
         if (scrollWatcherAttached)
         {
             try
@@ -117,18 +127,24 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
         }
 
         scrollWatcher?.Dispose();
+        lifetime.Dispose();
     }
 
     private async Task LoadThreadsAsync()
     {
         loadError = null;
-        threads = null;
+        var cancellationToken = lifetime.Token;
 
         try
         {
-            threads = (await controller.ListThreads())
-                .OrderByDescending(thread => thread.ModifiedOn)
+            var initialThreads = await controller.ListThreads(cancellationToken);
+            threads = (threads ?? [])
+                .Concat(initialThreads.OrderByDescending(thread => thread.ModifiedOn))
+                .DistinctBy(thread => thread.Id)
                 .ToArray();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
         }
         catch (Exception exception)
         {
@@ -138,6 +154,87 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
         {
             initialLoadCompleted = true;
         }
+    }
+
+    private void OnMessageReceived(StreamMessage message) => _ = InvokeAsync(() => UpdateThreadFromMessageAsync(message));
+
+    private async Task UpdateThreadFromMessageAsync(StreamMessage message)
+    {
+        if (lifetime.IsCancellationRequested || UpdateThreadActivityIfListed(message.ThreadId, message.CreatedOn))
+        {
+            return;
+        }
+
+        if (!pendingThreads.TryAdd(message.ThreadId, message.CreatedOn))
+        {
+            if (message.CreatedOn > pendingThreads[message.ThreadId])
+            {
+                pendingThreads[message.ThreadId] = message.CreatedOn;
+            }
+
+            return;
+        }
+
+        var cancellationToken = lifetime.Token;
+        try
+        {
+            var thread = await controller.GetThreadAsync(message.Links.Thread.Href, cancellationToken);
+            if (thread is null || cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            var lastActivity = pendingThreads[message.ThreadId];
+            if (lastActivity > thread.ModifiedOn)
+            {
+                thread = thread with { ModifiedOn = lastActivity };
+            }
+
+            if (!UpdateThreadActivityIfListed(thread.Id, thread.ModifiedOn))
+            {
+                if (initialLoadCompleted)
+                {
+                    liveThreadIds.Add(thread.Id);
+                }
+
+                threads = [thread, .. threads ?? []];
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Could not add thread {ThreadId} from the Controller message stream.", message.ThreadId);
+        }
+        finally
+        {
+            pendingThreads.Remove(message.ThreadId);
+        }
+    }
+
+    private bool UpdateThreadActivityIfListed(string threadId, DateTimeOffset lastActivity)
+    {
+        if (threads is not { } currentThreads)
+        {
+            return false;
+        }
+
+        var index = Array.FindIndex(currentThreads, thread => thread.Id == threadId);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var thread = currentThreads[index];
+        if (lastActivity > thread.ModifiedOn)
+        {
+            currentThreads[index] = thread with { ModifiedOn = lastActivity };
+            StateHasChanged();
+        }
+
+        return true;
     }
 
     private async Task ToggleDetailsAsync(string threadId)

@@ -134,6 +134,23 @@ ul {
     gap: 0.25rem;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .thread-item--new .thread-header {
+        border-radius: 0.4rem;
+        animation: thread-added 2s ease-out;
+    }
+}
+
+@keyframes thread-added {
+    from {
+        background-color: #466988;
+    }
+
+    to {
+        background-color: transparent;
+    }
+}
+
 .thread-title {
     flex: 1;
     min-width: 0;
