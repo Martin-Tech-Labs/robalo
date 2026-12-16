@@ -175,8 +175,19 @@ Task("PushContainerController")
 });
 
 
-Task("PublishController")
+Task("PublishApp")
 .IsDependentOn("Build")
+.Does(() =>
+{
+    DotNetPublish("src/Robalo.WebApplication/Robalo.WebApplication.csproj", new DotNetPublishSettings
+    {
+        Configuration = configuration,
+        OutputDirectory = "app/publish-app"
+    });
+});
+
+Task("PublishController")
+.IsDependentOn("PublishApp")
 .Does(() =>
 {
     DotNetPublish("src/Robalo.Controller.Api/Robalo.Controller.Api.csproj", new DotNetPublishSettings
