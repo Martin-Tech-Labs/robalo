@@ -35,6 +35,7 @@ public class ServiceDiscoveryController : ControllerBase
                 Threads: _httpContextAccessor.LinkToThreads(),
                 Events: _httpContextAccessor.LinkToEvents(),
                 OperationalEvents: _httpContextAccessor.LinkToOperationalEvents(),
-                Configuration: _httpContextAccessor.LinkToConfiguration())
+                Configuration: _httpContextAccessor.LinkToConfiguration(),
+                App: _httpContextAccessor.LinkToApp())
         ).AsOk();
 }
