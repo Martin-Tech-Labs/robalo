@@ -205,6 +205,25 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
             .ToArray();
     }
 
+    internal async Task SendMessageAsync(Uri submitHref, string content, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, submitHref)
+        {
+            Content = JsonContent.Create(new CreateMessageRequest(content), ControllerJsonContext.Default.CreateMessageRequest)
+        };
+
+        using var response = await SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await ReadBodySnippetAsync(response.Content, cancellationToken);
+            var bodyDetail = string.IsNullOrWhiteSpace(body) ? string.Empty : $" Response: {body}";
+            throw new HttpRequestException(
+                $"Request to '{submitHref}' failed with HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).{bodyDetail}",
+                null,
+                response.StatusCode);
+        }
+    }
+
     internal static string FormatError(Exception exception)
     {
         var messages = new List<string>();
@@ -286,6 +305,19 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         }
     }
 
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await httpClient.SendAsync(request, cancellationToken);
+        }
+        catch (Exception ex) when ((ex is HttpRequestException or TaskCanceledException) && !cancellationToken.IsCancellationRequested)
+        {
+            var statusCode = (ex as HttpRequestException)?.StatusCode;
+            throw new HttpRequestException($"Request to '{request.RequestUri}' failed: {ex.Message}", ex, statusCode);
+        }
+    }
+
     private sealed class EventSubscription(CancellationTokenSource cancellation) : IDisposable
     {
         private int disposed;
@@ -323,6 +355,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
     }
 }
 
+internal sealed record CreateMessageRequest(string Content);
 public sealed record ThreadListItem(string Id, string Title, DateTimeOffset CreatedOn, DateTimeOffset ModifiedOn, Uri MessagesHref);
 
 internal sealed record ServiceDiscoveryResponse([property: JsonPropertyName("_links")] ServiceDiscoveryLinks? Links);
@@ -363,6 +396,7 @@ internal sealed record MessagePageLinks(ControllerLink First, ControllerLink? Pr
 internal sealed record ControllerLink(Uri Href);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
+[JsonSerializable(typeof(CreateMessageRequest))]
 [JsonSerializable(typeof(ServiceDiscoveryResponse))]
 [JsonSerializable(typeof(ThreadListResponse))]
 [JsonSerializable(typeof(ThreadResponse))]

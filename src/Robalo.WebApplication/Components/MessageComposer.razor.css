@@ -1,0 +1,28 @@
+.message-composer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem 0 0.25rem;
+}
+
+.message-composer-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+}
+
+.message-composer-row textarea {
+    flex: 1;
+    min-height: 3rem;
+    resize: vertical;
+}
+
+.message-composer-row button {
+    white-space: nowrap;
+}
+
+.message-composer-error {
+    margin: 0;
+    color: #b02a37;
+    font-size: 0.875rem;
+}

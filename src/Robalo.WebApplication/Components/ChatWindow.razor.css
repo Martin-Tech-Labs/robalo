@@ -16,6 +16,7 @@ h1 {
 
 .chat-history {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column-reverse;
     min-height: 0;
     overflow-y: auto;
