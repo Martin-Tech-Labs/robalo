@@ -21,18 +21,58 @@ main {
     border-bottom: 1px solid #2c4056;
 }
 
+.sidebar-divider,
+.sidebar-resize-overlay {
+    display: none;
+}
+
 @media (min-width: 641px) {
     .page {
         flex-direction: row;
     }
 
     .sidebar {
-        flex: 0 0 clamp(16rem, 26vw, 21rem);
+        flex: 0 0 var(--sidebar-width);
         height: 100dvh;
         max-height: none;
         position: sticky;
         top: 0;
         border-bottom: 0;
+    }
+
+    .sidebar-divider {
+        position: sticky;
+        top: 0;
+        display: grid;
+        flex: 0 0 1.5rem;
+        height: 100dvh;
+        justify-items: center;
+        align-items: center;
+        background: #e3eaf1;
+        cursor: col-resize;
+        touch-action: none;
+    }
+
+    .sidebar-divider::before {
+        width: 0.25rem;
+        height: 2rem;
+        border-radius: 0.25rem;
+        background: #74899d;
+        content: "";
+    }
+
+    .sidebar-divider:hover,
+    .sidebar-divider:focus-visible {
+        background: #d3e2ef;
+    }
+
+    .sidebar-resize-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: block;
+        cursor: col-resize;
+        touch-action: none;
     }
 
     article {

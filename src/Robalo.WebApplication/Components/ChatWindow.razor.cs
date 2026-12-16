@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Ganss.Xss;
+using Markdig;
 using Microsoft.AspNetCore.Components;
 
 namespace Robalo.WebApplication.Components;
@@ -6,8 +8,14 @@ namespace Robalo.WebApplication.Components;
 public partial class ChatWindow(ControllerClient controller) : IDisposable
 {
     private const int MessageLimit = 25;
+    private static readonly MarkdownPipeline MarkdownPipeline = new MarkdownPipelineBuilder()
+        .DisableHtml()
+        .UsePipeTables()
+        .UseSoftlineBreakAsHardlineBreak()
+        .Build();
+    private static readonly HtmlSanitizer MarkdownSanitizer = new();
     private readonly CancellationTokenSource lifetime = new();
-    private MessageResponse[]? messages;
+    private ChatMessage[]? messages;
     private string? loadError;
 
     [Parameter, EditorRequired]
@@ -27,7 +35,8 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
         var cancellationToken = lifetime.Token;
         try
         {
-            messages = await controller.GetLatestMessagesAsync(Thread.MessagesHref, MessageLimit, cancellationToken);
+            var history = await controller.GetLatestMessagesAsync(Thread.MessagesHref, MessageLimit, cancellationToken);
+            messages = history.Select(message => new ChatMessage(message, RenderMarkdown(message.Content))).ToArray();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -38,6 +47,9 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
         }
     }
 
+    private static MarkupString RenderMarkdown(string content) =>
+        new(MarkdownSanitizer.Sanitize(Markdown.ToHtml(content, MarkdownPipeline)));
+
     private static (string Label, string Style) GetMessagePresentation(string eventType) => eventType switch
     {
         "UserMessageAdded" or "UserMessageCopied" => ("User", "chat-message-user"),
@@ -45,4 +57,6 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
         "SummaryMessageAdded" or "SummaryMessageCopied" => ("Summary", "chat-message-summary"),
         _ => ("Message", "chat-message-assistant")
     };
+
+    private sealed record ChatMessage(MessageResponse Message, MarkupString Content);
 }

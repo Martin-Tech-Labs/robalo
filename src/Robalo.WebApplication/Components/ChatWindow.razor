@@ -21,8 +21,9 @@
     {
         <div class="chat-history" tabindex="0" role="region" aria-label="Messages">
             <ol class="chat-messages">
-                @foreach (var message in messages)
+                @foreach (var entry in messages)
                 {
+                    var message = entry.Message;
                     <li @key="message.MessageId">
                         @if (message.EventType == "BreakMessageAdded")
                         {
@@ -41,7 +42,7 @@
                                         <span class="chat-model">@message.Model</span>
                                     }
                                 </div>
-                                <div class="chat-message-content">@message.Content</div>
+                                <div class="chat-message-content">@entry.Content</div>
                             </div>
                         }
                     </li>
