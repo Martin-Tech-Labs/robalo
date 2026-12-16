@@ -7,7 +7,6 @@ namespace Robalo.WebApplication.Components;
 
 public partial class ChatWindow(ControllerClient controller) : IDisposable
 {
-    private const int MessageLimit = 25;
     private static readonly MarkdownPipeline MarkdownPipeline = new MarkdownPipelineBuilder()
         .DisableHtml()
         .UsePipeTables()
@@ -18,7 +17,10 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     private readonly Lock appendLock = new();
     private IDisposable? threadSubscription;
     private ChatMessage[]? messages;
+    private Uri? previousMessagesHref;
     private string? loadError;
+    private string? olderLoadError;
+    private bool isLoadingOlder;
     private bool disposed;
 
     [Parameter, EditorRequired]
@@ -38,19 +40,23 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     private async Task LoadMessagesAsync()
     {
         loadError = null;
+        olderLoadError = null;
+        previousMessagesHref = null;
+        isLoadingOlder = false;
         var cancellationToken = lifetime.Token;
         try
         {
-            var history = await controller.GetLatestMessagesAsync(Thread.MessagesHref, MessageLimit, cancellationToken);
+            var page = await controller.GetMessagePageAsync(Thread.MessagesHref, cancellationToken);
             if (disposed || cancellationToken.IsCancellationRequested)
             {
                 return;
             }
 
-            messages = history.Select(message => new ChatMessage(message, RenderMarkdown(message.Content))).ToArray();
+            messages = page.Messages.Select(message => new ChatMessage(message, RenderMarkdown(message.Content))).ToArray();
+            previousMessagesHref = page.PreviousHref;
             threadSubscription?.Dispose();
-            threadSubscription = history.Length > 0
-                ? controller.SubscribeThreadEvents(history[^1].Links.Events.Href, OnMessageReceived)
+            threadSubscription = page.Messages.Length > 0
+                ? controller.SubscribeThreadEvents(page.Messages[^1].Links.Events.Href, OnMessageReceived)
                 : null;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -59,6 +65,60 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
         catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException)
         {
             loadError = ControllerClient.FormatError(exception);
+        }
+    }
+
+    private async Task LoadOlderMessagesAsync()
+    {
+        if (disposed || isLoadingOlder || previousMessagesHref is not { } pageHref)
+        {
+            return;
+        }
+
+        isLoadingOlder = true;
+        olderLoadError = null;
+        var cancellationToken = lifetime.Token;
+        try
+        {
+            var page = await controller.GetMessagePageAsync(pageHref, cancellationToken);
+            if (disposed || cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            lock (appendLock)
+            {
+                if (disposed || cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                var existing = messages ?? [];
+                var existingIds = new HashSet<string>(existing.Select(entry => entry.Message.MessageId));
+                var older = page.Messages
+                    .Where(message => existingIds.Add(message.MessageId))
+                    .Select(message => new ChatMessage(message, RenderMarkdown(message.Content)))
+                    .ToArray();
+                messages = [.. older, .. existing];
+                previousMessagesHref = page.PreviousHref;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException)
+        {
+            if (!disposed)
+            {
+                olderLoadError = ControllerClient.FormatError(exception);
+            }
+        }
+        finally
+        {
+            if (!disposed)
+            {
+                isLoadingOlder = false;
+            }
         }
     }
 

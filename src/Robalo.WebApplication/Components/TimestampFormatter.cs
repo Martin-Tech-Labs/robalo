@@ -35,7 +35,7 @@ internal static class TimestampFormatter
             return FormatAgo((int)elapsed.TotalMinutes, "minute");
         }
 
-        return FormatAgo(Math.Max(1, (int)elapsed.TotalSeconds), "second");
+        return LessThanFormatAgo(1, "minute");
     }
 
     public static string FormatFull(DateTimeOffset timestamp) =>
@@ -72,4 +72,7 @@ internal static class TimestampFormatter
 
     private static string FormatAgo(int count, string unit) =>
         $"{count} {unit}{(count == 1 ? string.Empty : "s")} ago";
+
+    private static string LessThanFormatAgo(int count, string unit) =>
+       $"< {count} {unit}{(count == 1 ? string.Empty : "s")} ago";
 }

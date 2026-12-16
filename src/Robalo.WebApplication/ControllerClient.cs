@@ -183,26 +183,12 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
     internal async Task<ThreadListItem?> GetThreadAsync(Uri href, CancellationToken cancellationToken) =>
         await LoadThread(await GetJsonAsync(href, ControllerJsonContext.Default.ThreadResponse, cancellationToken), cancellationToken);
 
-    internal async Task<MessageResponse[]> GetLatestMessagesAsync(Uri messagesHref, int count, CancellationToken cancellationToken)
+    internal async Task<MessagePageResult> GetMessagePageAsync(Uri pageHref, CancellationToken cancellationToken)
     {
-        var messages = new Dictionary<string, MessageResponse>();
-        Uri? pageHref = messagesHref;
-        while (messages.Count < count && pageHref is not null)
-        {
-            var page = await GetMessages(pageHref, cancellationToken);
-            foreach (var message in page.Embedded.Messages)
-            {
-                messages.TryAdd(message.MessageId, message);
-            }
-
-            pageHref = page.Links.Prev?.Href;
-        }
-
-        return messages.Values
-            .OrderByDescending(message => message.MessageNumber)
-            .Take(count)
-            .OrderBy(message => message.MessageNumber)
-            .ToArray();
+        var page = await GetMessages(pageHref, cancellationToken);
+        return new MessagePageResult(
+            [.. page.Embedded.Messages.OrderBy(message => message.MessageNumber)],
+            page.Links.Prev?.Href);
     }
 
     internal async Task SendMessageAsync(Uri submitHref, string content, CancellationToken cancellationToken)
@@ -356,6 +342,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
 }
 
 internal sealed record CreateMessageRequest(string Content);
+internal sealed record MessagePageResult(MessageResponse[] Messages, Uri? PreviousHref);
 public sealed record ThreadListItem(string Id, string Title, DateTimeOffset CreatedOn, DateTimeOffset ModifiedOn, Uri MessagesHref);
 
 internal sealed record ServiceDiscoveryResponse([property: JsonPropertyName("_links")] ServiceDiscoveryLinks? Links);
