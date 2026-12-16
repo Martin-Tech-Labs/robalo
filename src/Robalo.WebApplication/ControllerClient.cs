@@ -378,6 +378,7 @@ internal sealed record MessageResponse(
     string Content,
     DateTimeOffset CreatedOn,
     string? Model,
+    string? RepliedToMessageId,
     [property: JsonPropertyName("_links")] MessageLinks Links);
 internal sealed record MessagePageLinks(ControllerLink First, ControllerLink? Prev);
 internal sealed record ControllerLink(Uri Href);

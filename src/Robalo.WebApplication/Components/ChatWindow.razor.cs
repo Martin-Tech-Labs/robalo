@@ -52,7 +52,7 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
                 return;
             }
 
-            messages = page.Messages.Select(message => new ChatMessage(message, RenderMarkdown(message.Content))).ToArray();
+            messages = OrderMessages(page.Messages.Select(message => new ChatMessage(message, RenderMarkdown(message.Content))));
             previousMessagesHref = page.PreviousHref;
             threadSubscription?.Dispose();
             threadSubscription = page.Messages.Length > 0
@@ -97,9 +97,8 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
                 var existingIds = new HashSet<string>(existing.Select(entry => entry.Message.MessageId));
                 var older = page.Messages
                     .Where(message => existingIds.Add(message.MessageId))
-                    .Select(message => new ChatMessage(message, RenderMarkdown(message.Content)))
-                    .ToArray();
-                messages = [.. older, .. existing];
+                    .Select(message => new ChatMessage(message, RenderMarkdown(message.Content)));
+                messages = OrderMessages([.. existing, .. older]);
                 previousMessagesHref = page.PreviousHref;
             }
         }
@@ -146,11 +145,41 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
                 message.Content,
                 message.CreatedOn,
                 message.Model,
+                message.RepliedToMessageId,
                 message.Links);
-            messages = [.. messages, new ChatMessage(response, RenderMarkdown(message.Content))];
+            messages = OrderMessages([.. messages, new ChatMessage(response, RenderMarkdown(message.Content))]);
         }
 
         StateHasChanged();
+    }
+
+    private static ChatMessage[] OrderMessages(IEnumerable<ChatMessage> messages)
+    {
+        var ordered = new List<ChatMessage>();
+        foreach (var entry in messages.OrderBy(entry => entry.Message.MessageNumber))
+        {
+            var repliedToMessageId = entry.Message.RepliedToMessageId;
+            if (!string.IsNullOrWhiteSpace(repliedToMessageId))
+            {
+                var targetIndex = ordered.FindIndex(existing => existing.Message.MessageId == repliedToMessageId);
+                if (targetIndex >= 0)
+                {
+                    var insertIndex = targetIndex;
+                    while (insertIndex + 1 < ordered.Count &&
+                           ordered[insertIndex + 1].Message.RepliedToMessageId == repliedToMessageId)
+                    {
+                        insertIndex++;
+                    }
+
+                    ordered.Insert(insertIndex + 1, entry);
+                    continue;
+                }
+            }
+
+            ordered.Add(entry);
+        }
+
+        return [.. ordered];
     }
 
     private static MarkupString RenderMarkdown(string content) =>
