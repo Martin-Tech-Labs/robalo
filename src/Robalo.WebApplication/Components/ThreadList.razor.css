@@ -178,7 +178,7 @@ ul {
     outline-offset: -2px;
 }
 
-.thread-info {
+.thread-badge {
     flex: none;
     display: grid;
     place-items: center;
@@ -186,19 +186,54 @@ ul {
     height: 2.25rem;
     border: 1px solid #4c6884;
     border-radius: 50%;
-    background: #1d3146;
+    background: var(--thread-badge-color, #1d3146);
     color: #eef4fa;
     font: inherit;
-    font-size: 0.95rem;
+    font-size: 1rem;
     font-weight: 600;
     line-height: 1;
+}
+
+.thread-badge[data-color="0"] {
+    --thread-badge-color: #285581;
+}
+
+.thread-badge[data-color="1"] {
+    --thread-badge-color: #1e625c;
+}
+
+.thread-badge[data-color="2"] {
+    --thread-badge-color: #644681;
+}
+
+.thread-badge[data-color="3"] {
+    --thread-badge-color: #85455f;
+}
+
+.thread-badge[data-color="4"] {
+    --thread-badge-color: #80502e;
+}
+
+.thread-badge[data-color="5"] {
+    --thread-badge-color: #456237;
+}
+
+.thread-badge[data-color="6"] {
+    --thread-badge-color: #8e3438;
+}
+
+.thread-badge[data-color="7"] {
+    --thread-badge-color: #755d14;
+}
+
+.thread-info {
     cursor: pointer;
 }
 
 .thread-info:hover,
 .thread-info[aria-expanded="true"] {
     border-color: #97c7eb;
-    background: #355675;
+    box-shadow: inset 0 0 0 1px #97c7eb;
     color: #fff;
 }
 
@@ -249,7 +284,7 @@ ul {
 
 .thread-details-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
 }

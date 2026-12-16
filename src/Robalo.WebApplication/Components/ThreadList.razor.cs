@@ -6,6 +6,7 @@ namespace Robalo.WebApplication.Components;
 
 public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntime, ILogger<ThreadList> logger) : IAsyncDisposable
 {
+    private const uint ThreadColorCount = 8;
     private readonly CancellationTokenSource lifetime = new();
     private readonly Dictionary<string, DateTimeOffset> pendingThreads = new();
     private readonly HashSet<string> liveThreadIds = new();
@@ -293,6 +294,20 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
         {
             dismissedThreadId = null;
         }
+    }
+
+    private static (char Letter, uint ColorIndex) GetThreadBadge(string threadId)
+    {
+        uint hash = 0;
+        foreach (var character in threadId)
+        {
+            hash = unchecked(hash * 31 + character);
+        }
+
+        const int alphabetLength = 26;
+        // Use the higher bits for the letter so a palette change leaves it stable.
+        var letterIndex = (int)((hash >> 8) % alphabetLength);
+        return ((char)('A' + letterIndex), hash % ThreadColorCount);
     }
 
     private static string FormatTimestamp(DateTimeOffset date)

@@ -25,21 +25,24 @@
                 <ul>
                     @foreach (var thread in threads)
                     {
+                        var badge = GetThreadBadge(thread.Id);
                         <li @key="thread.Id" class="thread-item @(liveThreadIds.Contains(thread.Id) ? "thread-item--new" : null)"
                             data-expanded="@(expandedThreadId == thread.Id ? "true" : "false")"
                             data-dismissed="@(dismissedThreadId == thread.Id ? "true" : "false")"
                             @onmouseenter="() => OnThreadMouseEnter(thread.Id)"
                             @onmouseleave="() => ClearDismissedOnLeave(thread.Id)">
                             <div class="thread-header">
-                                <button type="button" class="thread-title">@thread.Title</button>
-                                <button type="button" class="thread-info"
+                                <button type="button" class="thread-badge thread-info"
+                                        data-color="@badge.ColorIndex"
                                         aria-label="@($"Show details for {thread.Title}")"
                                         aria-controls="@($"thread-details-{thread.Id}")"
                                         aria-expanded="@(expandedThreadId == thread.Id ? "true" : "false")"
-                                        @onclick="() => ToggleDetailsAsync(thread.Id)">i</button>
+                                        @onclick="() => ToggleDetailsAsync(thread.Id)">@badge.Letter</button>
+                                <button type="button" class="thread-title">@thread.Title</button>
                             </div>
                             <div class="thread-details" id="@($"thread-details-{thread.Id}")">
                                 <div class="thread-details-header">
+                                    <span class="thread-badge" data-color="@badge.ColorIndex" aria-hidden="true">@badge.Letter</span>
                                     <h3>@thread.Title</h3>
                                     <button type="button" class="thread-close"
                                             aria-label="@($"Close details for {thread.Title}")"
