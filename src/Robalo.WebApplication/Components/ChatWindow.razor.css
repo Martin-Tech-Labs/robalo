@@ -53,6 +53,25 @@ h1 {
     border-color: #dcd1f0;
 }
 
+.chat-message-copied {
+    border-style: dashed;
+    border-color: #d3dbe3;
+    background: #f3f5f7;
+    color: #4a5a68;
+}
+
+.chat-message-copied-badge {
+    padding: 0.05rem 0.4rem;
+    border: 1px solid #c6d0da;
+    border-radius: 999px;
+    background: #e6ebf0;
+    color: #4a5a68;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
 .chat-message-header {
     display: flex;
     flex-wrap: wrap;

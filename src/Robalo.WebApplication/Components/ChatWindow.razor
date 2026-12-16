@@ -33,13 +33,21 @@
                         }
                         else
                         {
-                            var (label, style) = GetMessagePresentation(message.EventType);
-                            <div class="chat-message @style">
+                            var presentation = GetMessagePresentation(message.EventType);
+                            var messageClass = presentation.IsCopied
+                                ? $"chat-message {presentation.Style} chat-message-copied"
+                                : $"chat-message {presentation.Style}";
+                            <div class="@messageClass">
                                 <div class="chat-message-header">
-                                    <strong>@label</strong>
+                                    <strong>@presentation.Label</strong>
                                     @if (!string.IsNullOrWhiteSpace(message.Model))
                                     {
                                         <span class="chat-model">@message.Model</span>
+                                    }
+                                    @if (presentation.IsCopied)
+                                    {
+                                        <span class="chat-message-copied-badge"
+                                              title="Copied into this segment during context compaction">Copied</span>
                                     }
                                     <RelativeTimestamp Value="@message.CreatedOn" Class="chat-message-time" />
                                 </div>

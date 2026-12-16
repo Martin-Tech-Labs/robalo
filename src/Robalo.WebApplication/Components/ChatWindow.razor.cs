@@ -50,13 +50,18 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     private static MarkupString RenderMarkdown(string content) =>
         new(MarkdownSanitizer.Sanitize(Markdown.ToHtml(content, MarkdownPipeline)));
 
-    private static (string Label, string Style) GetMessagePresentation(string eventType) => eventType switch
+    private static MessagePresentation GetMessagePresentation(string eventType) => eventType switch
     {
-        "UserMessageAdded" or "UserMessageCopied" => ("User", "chat-message-user"),
-        "AssistantMessageAdded" or "AssistantMessageCopied" => ("Assistant", "chat-message-assistant"),
-        "SummaryMessageAdded" or "SummaryMessageCopied" => ("Summary", "chat-message-summary"),
-        _ => ("Message", "chat-message-assistant")
+        "UserMessageAdded" => new("User", "chat-message-user", false),
+        "UserMessageCopied" => new("User", "chat-message-user", true),
+        "AssistantMessageAdded" => new("Assistant", "chat-message-assistant", false),
+        "AssistantMessageCopied" => new("Assistant", "chat-message-assistant", true),
+        "SummaryMessageAdded" => new("Summary", "chat-message-summary", false),
+        "SummaryMessageCopied" => new("Summary", "chat-message-summary", true),
+        _ => new("Message", "chat-message-assistant", false)
     };
 
     private sealed record ChatMessage(MessageResponse Message, MarkupString Content);
+
+    private sealed record MessagePresentation(string Label, string Style, bool IsCopied);
 }
