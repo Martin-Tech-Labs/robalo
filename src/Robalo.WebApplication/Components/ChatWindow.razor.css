@@ -43,8 +43,17 @@ h1 {
 }
 
 .chat-compacting {
+    align-self: flex-start;
     align-items: center;
     gap: 0.55rem;
+    padding: 0.45rem 0.85rem;
+    border: 1px solid #bcd3fb;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #eef5ff 0%, #f4efff 50%, #eef5ff 100%);
+    background-size: 200% 100%;
+    color: #1f4e9c;
+    font-weight: 600;
+    box-shadow: 0 2px 10px rgba(37, 99, 235, 0.12);
 }
 
 .chat-compacting-icon {
@@ -104,12 +113,26 @@ h1 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    .chat-compacting {
+        animation: compacting-sheen 1.8s linear infinite;
+    }
+
     .chat-compacting-icon span {
         animation: compacting 1.2s cubic-bezier(0.6, 0, 0.3, 1.25) infinite;
     }
 
     .chat-compacting-icon::after {
         animation: compacting-spark 1.2s ease-out infinite;
+    }
+}
+
+@keyframes compacting-sheen {
+    from {
+        background-position: 200% 0;
+    }
+
+    to {
+        background-position: -200% 0;
     }
 }
 
@@ -380,22 +403,38 @@ h1 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    .chat-entry-live .chat-break {
+        animation: break-in 0.7s ease-out both;
+    }
+
     .chat-entry-live .chat-break::before {
         transform-origin: right center;
-        animation: break-line-draw 0.65s ease-out both;
+        animation: break-line-draw 1.6s cubic-bezier(0.25, 0.1, 0.25, 1) both;
     }
 
     .chat-entry-live .chat-break::after {
         transform-origin: left center;
-        animation: break-line-draw 0.65s ease-out both;
+        animation: break-line-draw 1.6s cubic-bezier(0.25, 0.1, 0.25, 1) both;
     }
 
     .chat-entry-live .chat-break span {
-        animation: break-label-in 0.65s ease-out both;
+        animation: break-label-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
     }
 
     .chat-entry-live .chat-message-summary {
-        animation: summary-in 0.65s 0.12s ease-out both;
+        animation: summary-in 0.8s 0.12s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+}
+
+@keyframes break-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.25rem);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
     }
 }
 
@@ -412,30 +451,42 @@ h1 {
 }
 
 @keyframes break-label-in {
-    from {
+    0% {
         opacity: 0;
-        transform: translateY(0.25rem) scale(0.9);
+        transform: translateY(0.3rem) scale(0.85);
+        box-shadow: 0 0 0 0 rgba(124, 92, 196, 0);
     }
 
-    60% {
+    55% {
         opacity: 1;
-        transform: translateY(0) scale(1.04);
+        transform: translateY(-0.05rem) scale(1.08);
+        background: #ede4fb;
+        box-shadow: 0 0 0 0.25rem rgba(124, 92, 196, 0.12);
     }
 
-    to {
+    100% {
         opacity: 1;
         transform: translateY(0) scale(1);
+        box-shadow: 0 0 0 0 rgba(124, 92, 196, 0);
     }
 }
 
 @keyframes summary-in {
-    from {
+    0% {
         opacity: 0;
-        transform: translateY(0.35rem);
+        transform: translateY(0.75rem) scale(0.98);
+        box-shadow: 0 0 0 0 rgba(124, 92, 196, 0);
     }
 
-    to {
+    65% {
         opacity: 1;
-        transform: translateY(0);
+        transform: translateY(-0.12rem) scale(1.005);
+        box-shadow: 0 0 0 0.25rem rgba(124, 92, 196, 0.12), 0 6px 18px rgba(124, 92, 196, 0.16);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        box-shadow: 0 0 0 0 rgba(124, 92, 196, 0);
     }
 }
