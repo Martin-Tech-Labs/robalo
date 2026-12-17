@@ -187,10 +187,10 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
 
     private static MessagePresentation GetMessagePresentation(string eventType) => eventType switch
     {
-        "UserMessageAdded" => new("User", "chat-message-user", false),
-        "UserMessageCopied" => new("User", "chat-message-user", true),
-        "AssistantMessageAdded" => new("Assistant", "chat-message-assistant", false),
-        "AssistantMessageCopied" => new("Assistant", "chat-message-assistant", true),
+        "UserMessageAdded" => new("You", "chat-message-user", false),
+        "UserMessageCopied" => new("You", "chat-message-user", true),
+        "AssistantMessageAdded" => new("AI", "chat-message-assistant", false),
+        "AssistantMessageCopied" => new("AI", "chat-message-assistant", true),
         "SummaryMessageAdded" => new("Summary", "chat-message-summary", false),
         "SummaryMessageCopied" => new("Summary", "chat-message-summary", true),
         _ => new("Message", "chat-message-assistant", false)
