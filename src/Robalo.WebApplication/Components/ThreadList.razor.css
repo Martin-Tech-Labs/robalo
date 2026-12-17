@@ -259,6 +259,28 @@ ul {
     cursor: pointer;
 }
 
+@media (max-width: 640px) {
+    h2 {
+        font-size: 1.25rem;
+    }
+
+    ul {
+        gap: 0.5rem;
+    }
+
+    .thread-title {
+        min-height: 48px;
+        font-size: 1rem;
+        font-weight: 500;
+    }
+
+    .thread-info {
+        width: 44px;
+        height: 44px;
+        font-size: 1.125rem;
+    }
+}
+
 .thread-info:hover,
 .thread-info[aria-expanded="true"] {
     border-color: #97c7eb;

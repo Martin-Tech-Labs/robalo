@@ -12,6 +12,8 @@ public partial class MainLayout(IJSRuntime jsRuntime)
     private ThreadListItem? selectedThread;
     private Uri? createThreadHref;
     private string? pendingThreadId;
+    private bool sidebarOpen;
+    private TouchPoint? swipeStart;
     private int sidebarWidth = 304;
     private int? maxSidebarWidth;
     private long? resizePointerId;
@@ -31,14 +33,50 @@ public partial class MainLayout(IJSRuntime jsRuntime)
         StateHasChanged();
     }
 
+    private void BeginSwipe(TouchEventArgs args)
+    {
+        swipeStart = args.Touches is [var touch] && (sidebarOpen || touch.ClientX <= 36)
+            ? touch
+            : null;
+    }
+
+    private void CancelSwipe() => swipeStart = null;
+
+    private void EndSwipe(TouchEventArgs args)
+    {
+        var start = swipeStart;
+        swipeStart = null;
+        if (start is null || args.ChangedTouches is not [var end] || start.Identifier != end.Identifier)
+        {
+            return;
+        }
+
+        var horizontal = end.ClientX - start.ClientX;
+        var vertical = end.ClientY - start.ClientY;
+        if (Math.Abs(horizontal) >= 60 && Math.Abs(horizontal) > 2 * Math.Abs(vertical))
+        {
+            sidebarOpen = horizontal > 0;
+        }
+    }
+
+    private void HandleKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            sidebarOpen = false;
+        }
+    }
+
     private void SelectThread(ThreadListItem thread)
     {
+        sidebarOpen = false;
         pendingThreadId = null;
         selectedThread = thread;
     }
 
     private void StartNewThread(Uri href)
     {
+        sidebarOpen = false;
         selectedThread = null;
         pendingThreadId = null;
         createThreadHref = href;

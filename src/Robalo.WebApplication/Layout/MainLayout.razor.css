@@ -15,15 +15,78 @@ main {
 .sidebar {
     display: flex;
     flex-direction: column;
-    max-height: 45dvh;
+    height: 100dvh;
     min-width: 0;
     background: #1c3045;
-    border-bottom: 1px solid #2c4056;
 }
 
+.thread-menu,
 .sidebar-divider,
 .sidebar-resize-overlay {
     display: none;
+}
+
+@media (max-width: 640px) {
+    .sidebar {
+        position: fixed;
+        inset: 0;
+        z-index: 4;
+        visibility: hidden;
+        transform: translateX(-100%);
+        touch-action: pan-y pinch-zoom;
+    }
+
+    .sidebar-open .sidebar {
+        visibility: visible;
+        transform: translateX(0);
+    }
+
+    .sidebar-open main {
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .thread-menu {
+        position: fixed;
+        display: grid;
+        padding: 0;
+        border: 0;
+        top: 0.25rem;
+        left: 0.5rem;
+        z-index: 5;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 0.6rem;
+        background: transparent;
+        color: #1c3045;
+    }
+
+    .sidebar-open .thread-menu {
+        left: auto;
+        right: 0.25rem;
+        top: 0;
+        color: #eef4fa;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .sidebar {
+            transition: transform 250ms ease-out, visibility 250ms;
+        }
+    }
+
+    article.content {
+        padding: 0 0.75rem;
+    }
+
+    article > h1 {
+        padding: 1rem 0 1rem 3rem;
+        font-size: 1.05rem;
+    }
+
+    article > [role="status"] {
+        padding: 1rem 0 0 3rem;
+    }
 }
 
 @media (min-width: 641px) {
@@ -33,11 +96,8 @@ main {
 
     .sidebar {
         flex: 0 0 var(--sidebar-width);
-        height: 100dvh;
-        max-height: none;
         position: sticky;
         top: 0;
-        border-bottom: 0;
     }
 
     .sidebar-divider {
@@ -76,7 +136,7 @@ main {
     }
 
     article {
-        padding-left: 2rem !important;
-        padding-right: 1.5rem !important;
+        padding-left: 2rem;
+        padding-right: 1.5rem;
     }
 }
