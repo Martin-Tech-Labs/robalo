@@ -10,6 +10,7 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
     private readonly Dictionary<string, DateTimeOffset> pendingThreads = new();
     private readonly HashSet<string> liveThreadIds = new();
     private ThreadListItem[]? threads;
+    private Uri? createThreadHref;
     private string? expandedThreadId;
     private string? dismissedThreadId;
     private string? loadError;
@@ -26,6 +27,22 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
 
     [Parameter]
     public string? SelectedThreadId { get; set; }
+
+    [Parameter]
+    public EventCallback<Uri> NewThreadRequested { get; set; }
+
+    [Parameter]
+    public string? PendingThreadId { get; set; }
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (PendingThreadId is not null && threads?.FirstOrDefault(thread => thread.Id == PendingThreadId) is { } created)
+        {
+            return ThreadSelected.InvokeAsync(created);
+        }
+
+        return Task.CompletedTask;
+    }
 
     protected override Task OnInitializedAsync()
     {
@@ -143,13 +160,18 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
 
         try
         {
-            var initialThreads = await controller.ListThreads(cancellationToken);
+            var result = await controller.ListThreads(cancellationToken);
+            createThreadHref = result.SelfHref;
             threads = (threads ?? [])
-                .Concat(initialThreads.OrderByDescending(thread => thread.ModifiedOn))
+                .Concat(result.Threads.OrderByDescending(thread => thread.ModifiedOn))
                 .DistinctBy(thread => thread.Id)
                 .ToArray();
 
-            if (SelectedThreadId is null && threads.Length > 0)
+            if (threads.Length == 0)
+            {
+                await NewThreadRequested.InvokeAsync(result.SelfHref);
+            }
+            else if (SelectedThreadId is null)
             {
                 await ThreadSelected.InvokeAsync(threads[0]);
             }
@@ -210,6 +232,11 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
 
                 threads = [thread, .. threads ?? []];
                 StateHasChanged();
+
+                if (thread.Id == PendingThreadId)
+                {
+                    await ThreadSelected.InvokeAsync(thread);
+                }
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

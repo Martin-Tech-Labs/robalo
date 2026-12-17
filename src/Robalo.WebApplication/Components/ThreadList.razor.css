@@ -6,13 +6,41 @@
     color: #eef4fa;
 }
 
-h2 {
+.threads-heading {
+    display: flex;
     flex: none;
-    padding: 1.15rem 1rem 0.85rem;
-    margin: 0;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
     border-bottom: 1px solid #2c4056;
+}
+
+h2 {
+    margin: 0;
     font-size: 0.925rem;
     font-weight: 600;
+}
+
+.new-thread {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 44px;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid #456581;
+    border-radius: 0.65rem;
+    background: #2c4965;
+    color: #fff;
+    font-weight: 600;
+}
+
+.new-thread:hover {
+    background: #375a7a;
+}
+
+.new-thread:focus-visible {
+    outline: 2px solid #a6d7ff;
+    outline-offset: 3px;
 }
 
 .thread-scroll-wrap {

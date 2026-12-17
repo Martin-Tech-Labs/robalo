@@ -14,6 +14,9 @@ public partial class MessageComposer(ControllerClient controller) : IDisposable
     [Parameter, EditorRequired]
     public required Uri SubmitHref { get; set; }
 
+    [Parameter]
+    public EventCallback<string> MessageSent { get; set; }
+
     public void Dispose()
     {
         disposed = true;
@@ -33,13 +36,14 @@ public partial class MessageComposer(ControllerClient controller) : IDisposable
         var content = draft;
         try
         {
-            await controller.SendMessageAsync(SubmitHref, content, lifetime.Token);
+            var threadId = await controller.SendMessageAsync(SubmitHref, content, lifetime.Token);
             if (disposed)
             {
                 return;
             }
 
             draft = string.Empty;
+            await MessageSent.InvokeAsync(threadId);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {

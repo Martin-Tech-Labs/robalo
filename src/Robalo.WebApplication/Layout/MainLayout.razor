@@ -3,7 +3,8 @@
 <div class="page" @ref="pageContainer" style="@($"--sidebar-width: {sidebarWidth}px")"
      @onpointerup="EndResize" @onpointercancel="EndResize" @onpointerleave="EndResize">
     <div class="sidebar" id="thread-sidebar">
-        <ThreadList ThreadSelected="SelectThread" SelectedThreadId="@selectedThread?.Id" />
+        <ThreadList ThreadSelected="SelectThread" SelectedThreadId="@selectedThread?.Id"
+                    NewThreadRequested="StartNewThread" PendingThreadId="@pendingThreadId" />
     </div>
 
     <div class="sidebar-divider" @ref="divider"
@@ -17,6 +18,15 @@
             @if (selectedThread is { } thread)
             {
                 <ChatWindow @key="thread.Id" Thread="thread" />
+            }
+            else if (pendingThreadId is not null)
+            {
+                <p role="status">Opening thread…</p>
+            }
+            else if (createThreadHref is { } href)
+            {
+                <h1>New thread</h1>
+                <MessageComposer SubmitHref="href" MessageSent="ThreadCreated" />
             }
             else
             {

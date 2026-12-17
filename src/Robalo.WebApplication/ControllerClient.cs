@@ -167,7 +167,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         }
     }
 
-    internal async Task<ThreadListItem[]> ListThreads(CancellationToken cancellationToken)
+    internal async Task<ThreadListResult> ListThreads(CancellationToken cancellationToken)
     {
         var discovery = await GetJsonAsync(options.ControllerUrl, ControllerJsonContext.Default.ServiceDiscoveryResponse, cancellationToken);
         if (discovery.Links?.Threads?.Href is not { } threadsHref)
@@ -177,7 +177,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
 
         var threadList = await GetJsonAsync(threadsHref, ControllerJsonContext.Default.ThreadListResponse, cancellationToken);
         var items = await Task.WhenAll(threadList.Embedded.Threads.Select(thread => LoadThread(thread, cancellationToken)));
-        return items.OfType<ThreadListItem>().ToArray();
+        return new ([.. items.OfType<ThreadListItem>()], threadList.Links.Self.Href);
     }
 
     internal async Task<ThreadListItem?> GetThreadAsync(Uri href, CancellationToken cancellationToken) =>
@@ -191,7 +191,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
             page.Links.Prev?.Href);
     }
 
-    internal async Task SendMessageAsync(Uri submitHref, string content, CancellationToken cancellationToken)
+    internal async Task<string> SendMessageAsync(Uri submitHref, string content, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, submitHref)
         {
@@ -208,6 +208,14 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
                 null,
                 response.StatusCode);
         }
+
+        var result = await response.Content.ReadFromJsonAsync(ControllerJsonContext.Default.SendMessageResponse, cancellationToken);
+        if (string.IsNullOrWhiteSpace(result?.ThreadId))
+        {
+            throw new JsonException("The Controller returned no thread ID.");
+        }
+
+        return result.ThreadId;
     }
 
     internal static string FormatError(Exception exception)
@@ -341,7 +349,9 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
     }
 }
 
+internal sealed record SendMessageResponse(string ThreadId);
 internal sealed record CreateMessageRequest(string Content);
+internal sealed record ThreadListResult(ThreadListItem[] Threads, Uri SelfHref);
 internal sealed record MessagePageResult(MessageResponse[] Messages, Uri? PreviousHref);
 public sealed record ThreadListItem(string Id, string Title, DateTimeOffset CreatedOn, DateTimeOffset ModifiedOn, Uri MessagesHref);
 
@@ -358,7 +368,10 @@ internal sealed record StreamMessage(
     string? RepliedToMessageId,
     [property: JsonPropertyName("_links")] MessageLinks Links);
 internal sealed record MessageLinks(ControllerLink Thread, ControllerLink Events);
-internal sealed record ThreadListResponse([property: JsonPropertyName("_embedded")] ThreadListEmbedded Embedded);
+internal sealed record ThreadListResponse(
+    [property: JsonPropertyName("_embedded")] ThreadListEmbedded Embedded,
+    [property: JsonPropertyName("_links")] ThreadListLinks Links);
+internal sealed record ThreadListLinks(ControllerLink Self);
 internal sealed record ThreadListEmbedded(ThreadResponse[] Threads);
 internal sealed record ThreadResponse(
     string ThreadId,
@@ -385,6 +398,7 @@ internal sealed record ControllerLink(Uri Href);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(CreateMessageRequest))]
+[JsonSerializable(typeof(SendMessageResponse))]
 [JsonSerializable(typeof(ServiceDiscoveryResponse))]
 [JsonSerializable(typeof(ThreadListResponse))]
 [JsonSerializable(typeof(ThreadResponse))]

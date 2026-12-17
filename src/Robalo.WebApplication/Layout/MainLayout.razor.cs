@@ -10,6 +10,8 @@ public partial class MainLayout(IJSRuntime jsRuntime)
     private const int KeyboardResizeStep = 16;
 
     private ThreadListItem? selectedThread;
+    private Uri? createThreadHref;
+    private string? pendingThreadId;
     private int sidebarWidth = 304;
     private int? maxSidebarWidth;
     private long? resizePointerId;
@@ -29,7 +31,20 @@ public partial class MainLayout(IJSRuntime jsRuntime)
         StateHasChanged();
     }
 
-    private void SelectThread(ThreadListItem thread) => selectedThread = thread;
+    private void SelectThread(ThreadListItem thread)
+    {
+        pendingThreadId = null;
+        selectedThread = thread;
+    }
+
+    private void StartNewThread(Uri href)
+    {
+        selectedThread = null;
+        pendingThreadId = null;
+        createThreadHref = href;
+    }
+
+    private void ThreadCreated(string threadId) => pendingThreadId = threadId;
 
     private async Task BeginResizeAsync(PointerEventArgs args)
     {
