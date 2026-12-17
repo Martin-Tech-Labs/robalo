@@ -148,6 +148,11 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
                 .Concat(initialThreads.OrderByDescending(thread => thread.ModifiedOn))
                 .DistinctBy(thread => thread.Id)
                 .ToArray();
+
+            if (SelectedThreadId is null && threads.Length > 0)
+            {
+                await ThreadSelected.InvokeAsync(threads[0]);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
