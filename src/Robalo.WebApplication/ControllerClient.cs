@@ -12,14 +12,14 @@ namespace Robalo.WebApplication;
 public sealed class ControllerClient(HttpClient httpClient, ControllerOptions options, ILogger<ControllerClient> logger) : IAsyncDisposable
 {
     private readonly CancellationTokenSource subscriptionCancellation = new();
-    private readonly HashSet<string> typingThreads = new();
+    private readonly Dictionary<string, string?> pendingReplyTargets = new();
     private Task? subscription;
 
     internal event Action<StreamMessage>? MessageReceived;
 
     internal event Action? TypingChanged;
 
-    internal bool IsTyping(string threadId) => typingThreads.Contains(threadId);
+    internal bool IsTyping(string threadId) => pendingReplyTargets.ContainsKey(threadId);
 
     internal void StartMessageSubscription() => subscription ??= Task.WhenAll(
         ReceiveEventsAsync(links => links.Events, ControllerJsonContext.Default.StreamMessage, NotifyMessageReceived, subscriptionCancellation.Token),
@@ -27,22 +27,32 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
 
     private void OnOperationalEvent(OperationalEvent item)
     {
-        if (item.EventType == "AnswerStarted" && typingThreads.Add(item.Event.ThreadId))
+        if (item.EventType == "AnswerStarted")
         {
-            TypingChanged?.Invoke();
+            var wasTyping = pendingReplyTargets.ContainsKey(item.Event.ThreadId);
+            pendingReplyTargets[item.Event.ThreadId] = item.Event.RepliedToMessageId;
+
+            if (!wasTyping)
+            {
+                TypingChanged?.Invoke();
+            }
         }
         else if (item.EventType == "AnswerFailed")
         {
-            StopTyping(item.Event.ThreadId);
+            StopTyping(item.Event.ThreadId, item.Event.RepliedToMessageId);
         }
     }
 
-    private void StopTyping(string threadId)
+    private void StopTyping(string threadId, string? repliedToMessageId)
     {
-        if (typingThreads.Remove(threadId))
+        if (!pendingReplyTargets.TryGetValue(threadId, out var pendingRepliedToMessageId) ||
+            pendingRepliedToMessageId != repliedToMessageId)
         {
-            TypingChanged?.Invoke();
+            return;
         }
+
+        pendingReplyTargets.Remove(threadId);
+        TypingChanged?.Invoke();
     }
 
     internal IDisposable SubscribeThreadEvents(Uri eventsHref, Action<StreamMessage> onMessage)
@@ -94,9 +104,9 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
             }
             finally
             {
-                if (typingThreads.Count > 0)
+                if (pendingReplyTargets.Count > 0)
                 {
-                    typingThreads.Clear();
+                    pendingReplyTargets.Clear();
                     TypingChanged?.Invoke();
                 }
             }
@@ -195,7 +205,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
     {
         if (message.EventType == "AssistantMessageAdded")
         {
-            StopTyping(message.ThreadId);
+            StopTyping(message.ThreadId, message.RepliedToMessageId);
         }
 
         if (MessageReceived is not { } subscribers)
@@ -441,7 +451,7 @@ public sealed record ThreadListItem(string Id, string Title, DateTimeOffset Crea
 internal sealed record ServiceDiscoveryResponse([property: JsonPropertyName("_links")] ServiceDiscoveryLinks? Links);
 internal sealed record ServiceDiscoveryLinks(ControllerLink? Threads, ControllerLink? Events, ControllerLink? OperationalEvents);
 internal sealed record OperationalEvent(string EventType, OperationalEventData Event);
-internal sealed record OperationalEventData(string ThreadId);
+internal sealed record OperationalEventData(string ThreadId, string? RepliedToMessageId);
 internal sealed record StreamMessage(
     string MessageId,
     string ThreadId,
