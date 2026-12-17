@@ -246,8 +246,35 @@ h1 {
 .chat-message-summary {
     width: auto;
     max-width: none;
-    background: #f0ecfa;
-    border-color: #dcd1f0;
+    padding: 0.85rem 1rem;
+    border-color: #d7c8ef;
+    border-left: 4px solid #7c5cc4;
+    border-radius: 0.75rem;
+    background: linear-gradient(135deg, #f8f4fe 0%, #ede5fa 100%);
+}
+
+.chat-message-summary-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.08rem 0.45rem;
+    border: 1px solid #d7c8ef;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.7);
+    color: #5f4a8f;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+    text-transform: uppercase;
+}
+
+.chat-message-summary-icon {
+    flex: none;
+}
+
+.chat-message-summary .chat-message-content {
+    font-size: 0.95rem;
 }
 
 .chat-message-copied {
@@ -332,9 +359,83 @@ h1 {
     font-size: 0.875rem;
 }
 
+.chat-break span {
+    padding: 0.05rem 0.45rem;
+    border: 1px solid #d7c8ef;
+    border-radius: 999px;
+    background: #f5f1fc;
+    color: #5f4a8f;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    line-height: 1.5;
+    text-transform: uppercase;
+}
+
 .chat-break::before,
 .chat-break::after {
     flex: 1;
     border-block-start: 1px solid #bacbdc;
     content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .chat-entry-live .chat-break::before {
+        transform-origin: right center;
+        animation: break-line-draw 0.65s ease-out both;
+    }
+
+    .chat-entry-live .chat-break::after {
+        transform-origin: left center;
+        animation: break-line-draw 0.65s ease-out both;
+    }
+
+    .chat-entry-live .chat-break span {
+        animation: break-label-in 0.65s ease-out both;
+    }
+
+    .chat-entry-live .chat-message-summary {
+        animation: summary-in 0.65s 0.12s ease-out both;
+    }
+}
+
+@keyframes break-line-draw {
+    from {
+        opacity: 0;
+        transform: scaleX(0);
+    }
+
+    to {
+        opacity: 1;
+        transform: scaleX(1);
+    }
+}
+
+@keyframes break-label-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.25rem) scale(0.9);
+    }
+
+    60% {
+        opacity: 1;
+        transform: translateY(0) scale(1.04);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes summary-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.35rem);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }

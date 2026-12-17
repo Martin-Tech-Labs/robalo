@@ -44,7 +44,7 @@
                     @foreach (var entry in messages)
                     {
                         var message = entry.Message;
-                        <li @key="message.MessageId">
+                        <li @key="message.MessageId" class="@(entry.IsLive ? "chat-entry-live" : null)">
                             @if (message.EventType == "BreakMessageAdded")
                             {
                                 <div class="chat-break" role="separator" aria-label="Break">
@@ -59,7 +59,20 @@
                                     : $"chat-message {presentation.Style}";
                                 <div class="@messageClass">
                                     <div class="chat-message-header">
-                                        <strong>@presentation.Label</strong>
+                                        @if (presentation.Style == "chat-message-summary")
+                                        {
+                                            <span class="chat-message-summary-label">
+                                                <svg class="chat-message-summary-icon" width="13" height="13" viewBox="0 0 14 14" aria-hidden="true">
+                                                    <path d="M3 2.5h5.5L11 5v6.5H3z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+                                                    <path d="M8.5 2.5V5H11M5 7.5h4M5 9.5h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+                                                </svg>
+                                                @presentation.Label
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <strong>@presentation.Label</strong>
+                                        }
                                         @if (!string.IsNullOrWhiteSpace(message.Model))
                                         {
                                             <span class="chat-model">@message.Model</span>

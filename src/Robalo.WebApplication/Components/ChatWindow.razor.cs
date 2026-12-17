@@ -158,7 +158,7 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
                 message.Model,
                 message.RepliedToMessageId,
                 message.Links);
-            messages = OrderMessages([.. messages, new ChatMessage(response, RenderMarkdown(message.Content))]);
+            messages = OrderMessages([.. messages, new ChatMessage(response, RenderMarkdown(message.Content), IsLive: true)]);
         }
 
         StateHasChanged();
@@ -207,7 +207,7 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
         _ => new("Message", "chat-message-assistant", false)
     };
 
-    private sealed record ChatMessage(MessageResponse Message, MarkupString Content);
+    private sealed record ChatMessage(MessageResponse Message, MarkupString Content, bool IsLive = false);
 
     private sealed record MessagePresentation(string Label, string Style, bool IsCopied);
 }
