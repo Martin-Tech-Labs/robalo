@@ -26,11 +26,20 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     [Parameter, EditorRequired]
     public required ThreadListItem Thread { get; set; }
 
-    protected override Task OnInitializedAsync() => LoadMessagesAsync();
+    private bool IsTyping => controller.IsTyping(Thread.Id);
+
+    protected override Task OnInitializedAsync()
+    {
+        controller.TypingChanged += OnTypingChanged;
+        return LoadMessagesAsync();
+    }
+
+    private void OnTypingChanged() => _ = InvokeAsync(StateHasChanged);
 
     public void Dispose()
     {
         disposed = true;
+        controller.TypingChanged -= OnTypingChanged;
         threadSubscription?.Dispose();
         threadSubscription = null;
         lifetime.Cancel();

@@ -81,5 +81,15 @@
         </div>
     }
 
+    @if (IsTyping)
+    {
+        <div class="chat-typing" role="status">
+            Assistant is typing
+            <span aria-hidden="true"></span>
+            <span aria-hidden="true"></span>
+            <span aria-hidden="true"></span>
+        </div>
+    }
+
     <MessageComposer SubmitHref="Thread.MessagesHref" />
 </section>

@@ -4,6 +4,7 @@ using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
 namespace Robalo.WebApplication;
@@ -11,11 +12,38 @@ namespace Robalo.WebApplication;
 public sealed class ControllerClient(HttpClient httpClient, ControllerOptions options, ILogger<ControllerClient> logger) : IAsyncDisposable
 {
     private readonly CancellationTokenSource subscriptionCancellation = new();
+    private readonly HashSet<string> typingThreads = new();
     private Task? subscription;
 
     internal event Action<StreamMessage>? MessageReceived;
 
-    internal void StartMessageSubscription() => subscription ??= ReceiveMessagesAsync(subscriptionCancellation.Token);
+    internal event Action? TypingChanged;
+
+    internal bool IsTyping(string threadId) => typingThreads.Contains(threadId);
+
+    internal void StartMessageSubscription() => subscription ??= Task.WhenAll(
+        ReceiveEventsAsync(links => links.Events, ControllerJsonContext.Default.StreamMessage, NotifyMessageReceived, subscriptionCancellation.Token),
+        ReceiveEventsAsync(links => links.OperationalEvents, ControllerJsonContext.Default.OperationalEvent, OnOperationalEvent, subscriptionCancellation.Token));
+
+    private void OnOperationalEvent(OperationalEvent item)
+    {
+        if (item.EventType == "AnswerStarted" && typingThreads.Add(item.Event.ThreadId))
+        {
+            TypingChanged?.Invoke();
+        }
+        else if (item.EventType == "AnswerFailed")
+        {
+            StopTyping(item.Event.ThreadId);
+        }
+    }
+
+    private void StopTyping(string threadId)
+    {
+        if (typingThreads.Remove(threadId))
+        {
+            TypingChanged?.Invoke();
+        }
+    }
 
     internal IDisposable SubscribeThreadEvents(Uri eventsHref, Action<StreamMessage> onMessage)
     {
@@ -35,19 +63,25 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         subscriptionCancellation.Dispose();
     }
 
-    private async Task ReceiveMessagesAsync(CancellationToken cancellationToken)
+    private async Task ReceiveEventsAsync<T>(
+        Func<ServiceDiscoveryLinks, ControllerLink?> getLink,
+        JsonTypeInfo<T> typeInfo,
+        Action<T> onEvent,
+        CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
             try
             {
                 var discovery = await GetJsonAsync(options.ControllerUrl, ControllerJsonContext.Default.ServiceDiscoveryResponse, cancellationToken);
-                var eventsHref = discovery.Links?.Events?.Href
-                    ?? throw new JsonException("The Controller service discovery response did not include a message events link.");
-
-                await foreach (var message in ReadEventsAsync(eventsHref, cancellationToken))
+                if (discovery.Links is null || getLink(discovery.Links)?.Href is not { } eventsHref)
                 {
-                    NotifyMessageReceived(message);
+                    throw new JsonException($"Service discovery did not include a link for {typeof(T).Name}.");
+                }
+
+                await foreach (var item in ReadEventsAsync(eventsHref, typeInfo, cancellationToken))
+                {
+                    onEvent(item);
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -56,7 +90,15 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
             }
             catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException or OperationCanceledException)
             {
-                logger.LogWarning(exception, "The Controller message stream was interrupted.");
+                logger.LogWarning(exception, "The Controller {EventType} stream was interrupted.", typeof(T).Name);
+            }
+            finally
+            {
+                if (typingThreads.Count > 0)
+                {
+                    typingThreads.Clear();
+                    TypingChanged?.Invoke();
+                }
             }
 
             try
@@ -83,7 +125,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
             {
                 try
                 {
-                    await foreach (var message in ReadEventsAsync(nextEventsHref, cancellationToken))
+                    await foreach (var message in ReadEventsAsync(nextEventsHref, ControllerJsonContext.Default.StreamMessage, cancellationToken))
                     {
                         nextEventsHref = message.Links.Events.Href;
 
@@ -126,8 +168,9 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         }
     }
 
-    private async IAsyncEnumerable<StreamMessage> ReadEventsAsync(
+    private async IAsyncEnumerable<T> ReadEventsAsync<T>(
         Uri eventsHref,
+        JsonTypeInfo<T> typeInfo,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, eventsHref);
@@ -137,20 +180,24 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentType?.MediaType != "text/event-stream")
         {
-            throw new HttpRequestException("The Controller message stream did not return text/event-stream.");
+            throw new HttpRequestException("The Controller event stream did not return text/event-stream.");
         }
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         await foreach (var item in SseParser.Create(stream).EnumerateAsync(cancellationToken))
         {
-            var message = JsonSerializer.Deserialize(item.Data, ControllerJsonContext.Default.StreamMessage)
-                ?? throw new JsonException("The Controller message stream returned an empty message.");
-            yield return message;
+            yield return JsonSerializer.Deserialize(item.Data, typeInfo)
+                ?? throw new JsonException("The Controller event stream returned an empty event.");
         }
     }
 
     private void NotifyMessageReceived(StreamMessage message)
     {
+        if (message.EventType == "AssistantMessageAdded")
+        {
+            StopTyping(message.ThreadId);
+        }
+
         if (MessageReceived is not { } subscribers)
         {
             return;
@@ -270,7 +317,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
     private Task<MessagePageResponse> GetMessages(Uri href, CancellationToken cancellationToken) =>
         GetJsonAsync(href, ControllerJsonContext.Default.MessagePageResponse, cancellationToken);
 
-    private async Task<T> GetJsonAsync<T>(Uri targetUri, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> jsonTypeInfo, CancellationToken cancellationToken)
+    private async Task<T> GetJsonAsync<T>(Uri targetUri, JsonTypeInfo<T> jsonTypeInfo, CancellationToken cancellationToken)
     {
         using var response = await SendGetAsync(targetUri, cancellationToken);
         if (!response.IsSuccessStatusCode)
@@ -392,7 +439,9 @@ internal sealed record MessagePageResult(MessageResponse[] Messages, Uri? Previo
 public sealed record ThreadListItem(string Id, string Title, DateTimeOffset CreatedOn, DateTimeOffset ModifiedOn, Uri MessagesHref);
 
 internal sealed record ServiceDiscoveryResponse([property: JsonPropertyName("_links")] ServiceDiscoveryLinks? Links);
-internal sealed record ServiceDiscoveryLinks(ControllerLink? Threads, ControllerLink? Events);
+internal sealed record ServiceDiscoveryLinks(ControllerLink? Threads, ControllerLink? Events, ControllerLink? OperationalEvents);
+internal sealed record OperationalEvent(string EventType, OperationalEventData Event);
+internal sealed record OperationalEventData(string ThreadId);
 internal sealed record StreamMessage(
     string MessageId,
     string ThreadId,
@@ -439,6 +488,7 @@ internal sealed record ControllerLink(Uri Href);
 [JsonSerializable(typeof(ThreadListResponse))]
 [JsonSerializable(typeof(ThreadResponse))]
 [JsonSerializable(typeof(StreamMessage))]
+[JsonSerializable(typeof(OperationalEvent))]
 [JsonSerializable(typeof(MessagePageResponse))]
 internal sealed partial class ControllerJsonContext : JsonSerializerContext
 {
