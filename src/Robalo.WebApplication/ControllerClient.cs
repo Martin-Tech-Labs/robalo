@@ -13,13 +13,16 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
 {
     private readonly CancellationTokenSource subscriptionCancellation = new();
     private readonly Dictionary<string, string?> pendingReplyTargets = new();
+    private readonly HashSet<string> compactingThreads = new();
     private Task? subscription;
 
     internal event Action<StreamMessage>? MessageReceived;
 
-    internal event Action? TypingChanged;
+    internal event Action? ActivityChanged;
 
     internal bool IsTyping(string threadId) => pendingReplyTargets.ContainsKey(threadId);
+
+    internal bool IsCompacting(string threadId) => compactingThreads.Contains(threadId);
 
     internal void StartMessageSubscription() => subscription ??= Task.WhenAll(
         ReceiveEventsAsync(links => links.Events, ControllerJsonContext.Default.StreamMessage, NotifyMessageReceived, subscriptionCancellation.Token),
@@ -29,17 +32,30 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
     {
         if (item.EventType == "AnswerStarted")
         {
+            var activityChanged = compactingThreads.Remove(item.Event.ThreadId);
             var wasTyping = pendingReplyTargets.ContainsKey(item.Event.ThreadId);
             pendingReplyTargets[item.Event.ThreadId] = item.Event.RepliedToMessageId;
+            activityChanged |= !wasTyping;
 
-            if (!wasTyping)
+            if (activityChanged)
             {
-                TypingChanged?.Invoke();
+                ActivityChanged?.Invoke();
             }
         }
         else if (item.EventType == "AnswerFailed")
         {
             StopTyping(item.Event.ThreadId, item.Event.RepliedToMessageId);
+        }
+        else if (item.EventType == "CompactionStarted")
+        {
+            if (compactingThreads.Add(item.Event.ThreadId))
+            {
+                ActivityChanged?.Invoke();
+            }
+        }
+        else if (item.EventType is "CompactionCompleted" or "CompactionFailed")
+        {
+            StopCompacting(item.Event.ThreadId);
         }
     }
 
@@ -52,7 +68,15 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         }
 
         pendingReplyTargets.Remove(threadId);
-        TypingChanged?.Invoke();
+        ActivityChanged?.Invoke();
+    }
+
+    private void StopCompacting(string threadId)
+    {
+        if (compactingThreads.Remove(threadId))
+        {
+            ActivityChanged?.Invoke();
+        }
     }
 
     internal IDisposable SubscribeThreadEvents(Uri eventsHref, Action<StreamMessage> onMessage)
@@ -104,10 +128,13 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
             }
             finally
             {
-                if (pendingReplyTargets.Count > 0)
+                var changed = pendingReplyTargets.Count > 0 || compactingThreads.Count > 0;
+                pendingReplyTargets.Clear();
+                compactingThreads.Clear();
+
+                if (changed)
                 {
-                    pendingReplyTargets.Clear();
-                    TypingChanged?.Invoke();
+                    ActivityChanged?.Invoke();
                 }
             }
 
@@ -206,6 +233,10 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         if (message.EventType == "AssistantMessageAdded")
         {
             StopTyping(message.ThreadId, message.RepliedToMessageId);
+        }
+        else if (message.EventType == "BreakMessageAdded")
+        {
+            StopCompacting(message.ThreadId);
         }
 
         if (MessageReceived is not { } subscribers)

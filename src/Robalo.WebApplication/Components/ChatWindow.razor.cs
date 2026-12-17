@@ -28,18 +28,20 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
 
     private bool IsTyping => controller.IsTyping(Thread.Id);
 
+    private bool IsCompacting => controller.IsCompacting(Thread.Id);
+
     protected override Task OnInitializedAsync()
     {
-        controller.TypingChanged += OnTypingChanged;
+        controller.ActivityChanged += OnActivityChanged;
         return LoadMessagesAsync();
     }
 
-    private void OnTypingChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnActivityChanged() => _ = InvokeAsync(StateHasChanged);
 
     public void Dispose()
     {
         disposed = true;
-        controller.TypingChanged -= OnTypingChanged;
+        controller.ActivityChanged -= OnActivityChanged;
         threadSubscription?.Dispose();
         threadSubscription = null;
         lifetime.Cancel();

@@ -81,6 +81,18 @@
         </div>
     }
 
+    @if (IsCompacting)
+    {
+        <div class="chat-compacting" role="status">
+            <span class="chat-compacting-icon" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+            </span>
+            Compacting context
+        </div>
+    }
+
     @if (IsTyping)
     {
         <div class="chat-typing" role="status">
