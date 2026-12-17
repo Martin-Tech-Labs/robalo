@@ -17,20 +17,17 @@ To maintain code quality and project stability, all AI coding assistants should 
     - Branch names MUST be prefixed with `feature/` or `bug/` (e.g., `feature/add-login`).
     - **Never** create a new branch or "sub-branch" if the current branch is not `main`. Continue work in the existing branch.
     - **Do NOT switch branches or checkout main to circumvent this rule.** If you are not on main, present the implementation plan first and continue work in the existing branch.
-- [ ] **No Direct Commits**: Never commit directly to the `main` branch.
-- [ ] **Pull Requests**: Raise a Pull Request (PR) to `main` using the GitHub CLI (`gh pr create`) only after finishing the task.
+- [ ] **Never Commit Changes**: NEVER run `git commit`. The user reviews all changes manually and commits them manually. Leave all changes uncommitted in the working tree.
+- [ ] **Pull Requests**: Only raise or update a Pull Request when the user explicitly asks you to do so.
     - **Check for existing PRs**: Only create a new PR if one does not already exist for the current branch.
     - **Return PR link in result**: Always include the PR URL in the final result so the user can easily navigate to it.
     - **Update existing PR descriptions**: If a PR already exists for the current branch, do NOT create a new PR. Instead, update the PR description using `gh pr edit <pr-number> --body "<new-description>"`.
     - Follow the [GitHub flow](https://docs.github.com/en/get-started/using-git/github-flow) principles.
     - MUST follow the [pull_request_template.md](file:///Users/marty/git/snake-arena-live/.github/pull_request_template.md) when raising a PR.
-- [ ] **Publish Branch**: Make sure to publish the created branch to GitHub (`git push -u origin <branch-name>`) after committing changes.
+- [ ] **Do Not Publish**: Do not push branches unless the user explicitly asks you to do so.
 - [ ] **Run Tests Before Finalizing**: Always run the test suite before declaring a task complete.
 - [ ] **Explicit Permission**: NEVER make code changes or updates to files unless specifically asked by the user. 
     - Once an **Implementation Plan** is approved, proceed with implementation immediately. Do NOT ask for additional confirmation on reviewing file changes during implementation unless a major design shift occurs.
-- [ ] **Commit Regularly**: Make small, logical commits after each reasonable step rather than one giant commit at the end.
-    - If a single implementation plan covers several logical components, consider making multiple separate commits where it makes sense (on a case-by-case basis).
-- [ ] **Use Imperative Commits**: Write commit messages in the imperative mood (e.g., "Add sound utility" instead of "Added sound utility").
 - [ ] **Verify Build**: Ensure the development server (`npm run dev`) starts without warnings or errors.
 
 ## 📁 Project Structure Awareness
