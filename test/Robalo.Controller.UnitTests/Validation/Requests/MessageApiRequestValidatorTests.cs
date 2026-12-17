@@ -25,7 +25,7 @@ public class MessageApiRequestValidatorTests
     [Fact]
     public void Validate_ShouldReturn_ExpectedError_On_Content_Max_Length_Exceeded()
     {
-        var request = new MessageApiRequest(new string('a', 101));
+        var request = new MessageApiRequest(new string('a', 100_001));
         var result = _sut.Validate(request);
 
         result.IsValid.ShouldBeFalse();
@@ -36,7 +36,7 @@ public class MessageApiRequestValidatorTests
     [Fact]
     public void Validate_ShouldReturn_Valid_On_Content_Max_Length()
     {
-        var request = new MessageApiRequest(new string('a', 100));
+        var request = new MessageApiRequest(new string('a', 100_000));
         var result = _sut.Validate(request);
 
         result.IsValid.ShouldBeTrue();

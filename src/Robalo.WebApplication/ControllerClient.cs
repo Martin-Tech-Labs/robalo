@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Net;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -201,7 +203,13 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         using var response = await SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            var body = await ReadBodySnippetAsync(response.Content, cancellationToken);
+            var body = await ReadBodyAsync(response.Content, cancellationToken);
+            if (response.StatusCode == HttpStatusCode.UnprocessableEntity && GetMessageLimit(body) is int limit)
+            {
+                throw new MessageTooLongException(limit);
+            }
+
+            body = Snippet(body);
             var bodyDetail = string.IsNullOrWhiteSpace(body) ? string.Empty : $" Response: {body}";
             throw new HttpRequestException(
                 $"Request to '{submitHref}' failed with HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).{bodyDetail}",
@@ -267,7 +275,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         using var response = await SendGetAsync(targetUri, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            var body = await ReadBodySnippetAsync(response.Content, cancellationToken);
+            var body = Snippet(await ReadBodyAsync(response.Content, cancellationToken));
             var bodyDetail = string.IsNullOrWhiteSpace(body) ? string.Empty : $" Response: {body}";
             throw new HttpRequestException(
                 $"Request to '{targetUri}' failed with HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).{bodyDetail}",
@@ -334,19 +342,47 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         }
     }
 
-    private static async Task<string> ReadBodySnippetAsync(HttpContent content, CancellationToken cancellationToken)
+    private static int? GetMessageLimit(string body)
     {
         try
         {
-            var body = (await content.ReadAsStringAsync(cancellationToken)).Trim();
-            const int maxLength = 500;
-            return body.Length <= maxLength ? body : body[..maxLength] + "…";
+            using var problem = JsonDocument.Parse(body);
+            if (problem.RootElement.ValueKind == JsonValueKind.Object &&
+                problem.RootElement.TryGetProperty("detail", out var detail) &&
+                detail.ValueKind == JsonValueKind.String &&
+                detail.GetString()?.Split('_') is ["content", "must", "not", "exceed", var value, "characters"] &&
+                int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var limit) && limit > 0)
+            {
+                return limit;
+            }
+        }
+        catch (JsonException)
+        {
+            // Keep the original HTTP error for non-JSON responses.
+        }
+
+        return null;
+    }
+
+    private static string Snippet(string body) => body.Length <= 500 ? body : body[..500] + "…";
+
+    private static async Task<string> ReadBodyAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await content.ReadAsStringAsync(cancellationToken)).Trim();
         }
         catch (Exception ex) when ((ex is HttpRequestException or TaskCanceledException or InvalidOperationException) && !cancellationToken.IsCancellationRequested)
         {
             return string.Empty;
         }
     }
+}
+
+internal sealed class MessageTooLongException(int limit)
+    : HttpRequestException($"Message exceeds {limit} characters.", null, HttpStatusCode.UnprocessableEntity)
+{
+    public int Limit { get; } = limit;
 }
 
 internal sealed record SendMessageResponse(string ThreadId);

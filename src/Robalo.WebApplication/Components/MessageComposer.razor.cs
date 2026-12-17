@@ -8,6 +8,7 @@ public partial class MessageComposer(ControllerClient controller) : IDisposable
     private readonly CancellationTokenSource lifetime = new();
     private string draft = string.Empty;
     private string? error;
+    private string? lengthNotice;
     private bool isSubmitting;
     private bool disposed;
 
@@ -33,6 +34,7 @@ public partial class MessageComposer(ControllerClient controller) : IDisposable
 
         isSubmitting = true;
         error = null;
+        lengthNotice = null;
         var content = draft;
         try
         {
@@ -47,6 +49,12 @@ public partial class MessageComposer(ControllerClient controller) : IDisposable
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
+        }
+        catch (MessageTooLongException tooLong) when (!disposed)
+        {
+            lengthNotice = $"Wow, your message is so impressive! It has {content.Length} characters! " +
+                $"The app accepts only {tooLong.Limit} characters, which is a bummer. " +
+                "Would you mind shortening it, or sending as several messages? Sorry for letting you down 😞";
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException)
         {

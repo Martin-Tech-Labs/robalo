@@ -1,5 +1,15 @@
 <form class="message-composer" @onsubmit="SubmitAsync" @onsubmit:preventDefault="true">
-    @if (error is not null)
+    @if (lengthNotice is not null)
+    {
+        <p class="message-composer-notice" role="status">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <circle cx="10" cy="10" r="8.5" />
+                <path d="M10 9.5V14M10 6v.25" stroke-linecap="round" />
+            </svg>
+            @lengthNotice
+        </p>
+    }
+    else if (error is not null)
     {
         <p class="message-composer-error" role="alert">@error</p>
     }
