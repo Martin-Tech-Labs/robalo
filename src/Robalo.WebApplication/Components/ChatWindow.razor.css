@@ -234,6 +234,43 @@ h1 {
     font-size: 0.95rem;
 }
 
+.copied-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    min-width: 0;
+}
+
+.copied-group > button {
+    position: sticky;
+    top: 0.25rem;
+    z-index: 2;
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid #cbd9e6;
+    border-radius: 999px;
+    background: #eaf1f7;
+    color: #345b7e;
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.copied-group > button:hover,
+.copied-group > button:focus-visible {
+    background: #dceafb;
+}
+
+.copied-group > button[aria-expanded="true"] {
+    box-shadow: 0 2px 6px rgb(23 40 59 / 12%);
+}
+
+.copied-group > button[aria-expanded="true"] svg {
+    transform: rotate(90deg);
+}
+
 .chat-message-copied {
     border-style: dashed;
     border-color: #d3dbe3;

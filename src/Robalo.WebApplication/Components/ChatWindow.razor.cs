@@ -245,22 +245,38 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     private static ChatMessage[] OrderMessages(IEnumerable<ChatMessage> messages)
     {
         var ordered = new List<ChatMessage>();
+        CopiedGroup? group = null;
         foreach (var entry in messages.OrderBy(entry => entry.Message.MessageNumber))
         {
-            var repliedToMessageId = entry.Message.RepliedToMessageId;
-            if (!string.IsNullOrWhiteSpace(repliedToMessageId))
+            // Form copy runs in message-number order, before positioning ordinary replies.
+            if (entry.Message.EventType is "UserMessageCopied" or "AssistantMessageCopied")
             {
-                var targetIndex = ordered.FindIndex(existing => existing.Message.MessageId == repliedToMessageId);
+                group ??= new CopiedGroup();
+                // Older pages can prepend copies to a group that is already expanded.
+                group.Expanded |= entry.Group?.Expanded == true;
+                group.Entries.Add(entry);
+                entry.Group = group;
+                ordered.Add(entry);
+                continue;
+            }
+
+            group = null;
+            if (entry.Message.EventType == "AssistantMessageAdded" &&
+                entry.Message.RepliedToMessageId is { } targetId)
+            {
+                var targetIndex = ordered.FindIndex(existing =>
+                    existing.Message.EventType == "UserMessageAdded" && existing.Message.MessageId == targetId);
                 if (targetIndex >= 0)
                 {
-                    var insertIndex = targetIndex;
-                    while (insertIndex + 1 < ordered.Count &&
-                           ordered[insertIndex + 1].Message.RepliedToMessageId == repliedToMessageId)
+                    var insertIndex = targetIndex + 1;
+                    while (insertIndex < ordered.Count &&
+                           ordered[insertIndex].Message.EventType == "AssistantMessageAdded" &&
+                           ordered[insertIndex].Message.RepliedToMessageId == targetId)
                     {
                         insertIndex++;
                     }
 
-                    ordered.Insert(insertIndex + 1, entry);
+                    ordered.Insert(insertIndex, entry);
                     continue;
                 }
             }
@@ -285,7 +301,17 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
         _ => new("Message", "chat-message-assistant", false)
     };
 
-    private sealed record ChatMessage(MessageResponse Message, MarkupString Content, bool IsLive = false);
+    private sealed record ChatMessage(MessageResponse Message, MarkupString Content, bool IsLive = false)
+    {
+        public CopiedGroup? Group { get; set; }
+    }
+
+    private sealed class CopiedGroup
+    {
+        public List<ChatMessage> Entries { get; } = [];
+        public bool Expanded { get; set; }
+        public IEnumerable<ChatMessage> VisibleEntries => Expanded ? Entries : [];
+    }
 
     private sealed record MessagePresentation(string Label, string Style, bool IsCopied);
 }
