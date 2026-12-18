@@ -17,7 +17,8 @@
 
 h2 {
     margin: 0;
-    font-size: 0.925rem;
+    text-align: center;
+    font-size: 1.125rem;
     font-weight: 600;
 }
 
@@ -195,9 +196,15 @@ ul {
     white-space: nowrap;
 }
 
-.thread-title:hover,
-.thread-title[aria-current="true"] {
+.thread-title:hover {
     background: #2a4057;
+}
+
+.thread-title[aria-current="true"] {
+    background: #345b7e;
+    box-shadow: inset 3px 0 #91d1ff;
+    color: #fff;
+    font-weight: 600;
 }
 
 .thread-title:focus-visible,
@@ -261,7 +268,7 @@ ul {
 
 @media (max-width: 640px) {
     h2 {
-        font-size: 1.25rem;
+        font-size: 1.375rem;
     }
 
     ul {
@@ -357,17 +364,16 @@ ul {
     width: 1.75rem;
     height: 1.75rem;
     padding: 0;
-    border: 1px solid #e39a9a;
+    border: 1px solid #ced6de;
     border-radius: 50%;
-    background: #fdecec;
-    color: #b42318;
+    background: #f5f7f9;
+    color: #000;
     cursor: pointer;
 }
 
 .thread-close:hover {
-    border-color: #b42318;
-    background: #fbd5d5;
-    color: #8f1c12;
+    border-color: #9daab6;
+    background: #e4e9ee;
 }
 
 dl {

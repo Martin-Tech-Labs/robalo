@@ -349,10 +349,29 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
             page = await GetMessages(page.Links.First.Href, cancellationToken);
         }
 
-        var title = page.Embedded.Messages.FirstOrDefault()?.Content;
-        return string.IsNullOrWhiteSpace(title)
-            ? null
-            : new ThreadListItem(thread.ThreadId, title, thread.CreatedOn, thread.ModifiedOn, thread.Links.Messages.Href);
+        var content = page.Embedded.Messages.FirstOrDefault()?.Content;
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return null;
+        }
+
+        var title = GetThreadTitle(content);
+        return new ThreadListItem(thread.ThreadId, title, thread.CreatedOn, thread.ModifiedOn, thread.Links.Messages.Href);
+    }
+
+    private static string GetThreadTitle(string content)
+    {
+        const int maxLength = 100;
+        var characters = StringInfo.GetTextElementEnumerator(content);
+        for (var i = 0; i < maxLength; i++)
+        {
+            if (!characters.MoveNext())
+            {
+                return content;
+            }
+        }
+
+        return characters.MoveNext() ? content[..characters.ElementIndex] + "…" : content;
     }
 
     private Task<MessagePageResponse> GetMessages(Uri href, CancellationToken cancellationToken) =>

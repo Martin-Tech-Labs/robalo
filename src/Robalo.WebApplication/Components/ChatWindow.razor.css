@@ -9,9 +9,12 @@
 }
 
 h1 {
+    flex-shrink: 0;
     margin: 0;
     font-size: 1.35rem;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 @media (max-width: 640px) {
@@ -25,9 +28,6 @@ h1 {
     h1 {
         padding: 1rem 0 1rem 3rem;
         font-size: 1.05rem;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
         border-bottom: 1px solid #d5e0eb;
     }
 }
