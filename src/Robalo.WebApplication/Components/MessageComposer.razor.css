@@ -13,8 +13,13 @@
 
 .message-composer-row textarea {
     flex: 1;
-    min-height: 3rem;
-    resize: vertical;
+    min-width: 0;
+    field-sizing: content;
+    /* Include the form control's vertical padding and borders. */
+    min-height: calc(2lh + 0.75rem + 2px);
+    max-height: calc(8lh + 0.75rem + 2px);
+    overflow-y: auto;
+    resize: none;
 }
 
 .message-composer-row button {

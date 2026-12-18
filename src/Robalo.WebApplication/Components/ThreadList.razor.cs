@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 
 namespace Robalo.WebApplication.Components;
@@ -11,9 +12,14 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
     private ThreadListItem[]? threads;
     private Uri? createThreadHref;
     private string? expandedThreadId;
+    private string? actionsThreadId;
+    private TouchPoint? swipeStart;
     private string? loadError;
     private bool initialLoadCompleted;
     private bool startupSplashHidden;
+
+    [Parameter, EditorRequired]
+    public EventCallback<ThreadListItem> DeleteRequested { get; set; }
 
     [Parameter]
     public EventCallback<ThreadListItem> ThreadSelected { get; set; }
@@ -29,6 +35,88 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
 
     [Parameter]
     public string? PendingThreadId { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> HasThreadsChanged { get; set; }
+
+    internal Task SelectPreviousOrLatestAsync(string? previousThreadId)
+    {
+        var next = threads?.FirstOrDefault(thread => thread.Id == previousThreadId)
+            ?? threads?.MaxBy(thread => thread.ModifiedOn);
+        return next is not null ? ThreadSelected.InvokeAsync(next) : Task.CompletedTask;
+    }
+
+    internal async Task RemoveThreadAsync(string id, string? previousThreadId)
+    {
+        if (threads is null || createThreadHref is null)
+        {
+            return;
+        }
+
+        if (!threads.Any(thread => thread.Id == id))
+        {
+            return;
+        }
+
+        threads = [.. threads.Where(thread => thread.Id != id)];
+        liveThreadIds.Remove(id);
+        if (expandedThreadId == id)
+        {
+            expandedThreadId = null;
+        }
+
+        if (threads.Length == 0)
+        {
+            await HasThreadsChanged.InvokeAsync(false);
+        }
+
+        if (SelectedThreadId == id)
+        {
+            if (threads.Length == 0)
+            {
+                await NewThreadRequested.InvokeAsync(createThreadHref);
+            }
+            else
+            {
+                await SelectPreviousOrLatestAsync(previousThreadId);
+            }
+        }
+
+        StateHasChanged();
+    }
+
+    private void BeginSwipe(TouchEventArgs args) =>
+        swipeStart = args.Touches is [var touch] ? touch : null;
+
+    private async Task EndSwipeAsync(TouchEventArgs args, ThreadListItem thread)
+    {
+        var start = swipeStart;
+        swipeStart = null;
+        if (start is null || args.ChangedTouches is not [var end] || start.Identifier != end.Identifier)
+        {
+            return;
+        }
+
+        var distance = start.ClientX - end.ClientX;
+        if (Math.Abs(distance) < 48 || Math.Abs(distance) <= 2 * Math.Abs(start.ClientY - end.ClientY))
+        {
+            return;
+        }
+
+        if (distance >= 160)
+        {
+            await RequestDeletionAsync(thread);
+            return;
+        }
+
+        actionsThreadId = distance > 0 ? thread.Id : null;
+    }
+
+    private Task RequestDeletionAsync(ThreadListItem thread)
+    {
+        actionsThreadId = null;
+        return DeleteRequested.InvokeAsync(thread);
+    }
 
     protected override Task OnParametersSetAsync()
     {
@@ -85,6 +173,7 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
                 .DistinctBy(thread => thread.Id)
                 .ToArray();
 
+            await HasThreadsChanged.InvokeAsync(threads.Length > 0);
             if (threads.Length == 0)
             {
                 await NewThreadRequested.InvokeAsync(result.SelfHref);
@@ -150,6 +239,11 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
 
                 threads = [thread, .. threads ?? []];
                 StateHasChanged();
+
+                if (threads.Length == 1)
+                {
+                    await HasThreadsChanged.InvokeAsync(true);
+                }
 
                 if (thread.Id == PendingThreadId)
                 {

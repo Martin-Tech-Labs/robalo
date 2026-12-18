@@ -1,0 +1,21 @@
+<div class="delete-overlay" @onkeydown="HandleKeyDownAsync">
+    <section role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-description">
+        <h2 id="delete-title">Delete chat?</h2>
+        <div class="chat-name">
+            <ThreadBadge ThreadId="@Thread.Id" />
+            <strong>@Thread.Title</strong>
+        </div>
+        <p id="delete-description">This will permanently delete the chat and all its messages. This can’t be undone.</p>
+        @if (error is not null)
+        {
+            <p role="alert" class="text-danger">@error</p>
+        }
+        <div class="actions">
+            <button type="button" class="btn btn-light" @ref="cancelButton" disabled="@deleting"
+                    @onclick="Cancelled">Cancel</button>
+            <button type="button" class="btn btn-danger" disabled="@deleting" @onclick="DeleteAsync">
+                @(deleting ? "Deleting…" : "Delete chat")
+            </button>
+        </div>
+    </section>
+</div>

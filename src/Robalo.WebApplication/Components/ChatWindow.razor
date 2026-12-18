@@ -1,6 +1,6 @@
 <section class="chat" aria-labelledby="chat-heading">
     <header class="chat-heading">
-        <ThreadDetails Thread="Thread" Floating="true" @bind-ExpandedThreadId="expandedThreadId">
+        <ThreadDetails Thread="Thread" Floating="true" DeleteRequested="DeleteRequested" @bind-ExpandedThreadId="expandedThreadId">
             <h1 id="chat-heading">@Thread.Title</h1>
         </ThreadDetails>
     </header>
@@ -119,5 +119,5 @@
         </div>
     }
 
-    <MessageComposer SubmitHref="Thread.MessagesHref" />
+    <MessageComposer SubmitHref="Thread.MessagesHref" ThreadMissing="() => ThreadMissing.InvokeAsync(Thread)" />
 </section>

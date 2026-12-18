@@ -1,9 +1,9 @@
 ﻿@using Robalo.WebApplication.Components
 @inherits LayoutComponentBase
-<div class="page @(sidebarOpen ? "sidebar-open" : null)" @ref="pageContainer" style="@($"--sidebar-width: {sidebarWidth}px")"
+<div inert="@(deletionTarget is not null)" class="page @(sidebarOpen ? "sidebar-open" : null)" @ref="pageContainer" style="@($"--sidebar-width: {sidebarWidth}px")"
      @onpointerup="EndResize" @onpointercancel="EndResize" @onpointerleave="EndResize">
     <button class="thread-menu" type="button" @onkeydown="HandleKeyDown" aria-controls="thread-sidebar"
-            aria-label="@(sidebarOpen ? "Close threads" : "Open threads")"
+            aria-label="@(sidebarOpen ? "Close chats" : "Open chats")"
             aria-expanded="@(sidebarOpen ? "true" : "false")" @onclick="() => sidebarOpen = !sidebarOpen">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -12,13 +12,14 @@
     </button>
     <div class="sidebar" id="thread-sidebar" @onkeydown="HandleKeyDown"
          @ontouchstart="BeginSwipe" @ontouchend="EndSwipe" @ontouchcancel="CancelSwipe">
-        <ThreadList ThreadSelected="SelectThread" SelectedThreadId="@selectedThread?.Id"
+        <ThreadList @ref="threadList" DeleteRequested="RequestDeletion" ThreadSelected="SelectThread" SelectedThreadId="@selectedThread?.Id"
+                    HasThreadsChanged="value => hasThreads = value"
                     SelectedThreadUpdated="thread => selectedThread = thread"
                     NewThreadRequested="StartNewThread" PendingThreadId="@pendingThreadId" />
     </div>
 
     <div class="sidebar-divider" @ref="divider"
-         role="separator" tabindex="0" aria-label="Thread sidebar width"
+         role="separator" tabindex="0" aria-label="Chat sidebar width"
          aria-orientation="vertical" aria-controls="thread-sidebar"
          aria-valuemin="@MinimumSidebarWidth" aria-valuemax="@maxSidebarWidth" aria-valuenow="@sidebarWidth"
          @onpointerdown="BeginResizeAsync" @onpointermove="ResizeSidebar" @onkeydown="ResizeWithKeyboardAsync"></div>
@@ -27,7 +28,7 @@
         <article class="content">
             @if (selectedThread is { } thread)
             {
-                <ChatWindow @key="thread.Id" Thread="thread" />
+                <ChatWindow @key="thread.Id" Thread="thread" DeleteRequested="RequestDeletion" ThreadMissing="OnThreadMissingAsync" />
             }
             else if (pendingThreadId is not null)
             {
@@ -35,8 +36,18 @@
             }
             else if (createThreadHref is { } href)
             {
-                <h1>New chat</h1>
-                <MessageComposer SubmitHref="href" MessageSent="ThreadCreated" />
+                <section class="new-chat" aria-labelledby="new-chat-heading">
+                    <NewChatIcon />
+                    <h1 id="new-chat-heading">New chat</h1>
+                    <p>Send a message to start a conversation.</p>
+                    <MessageComposer SubmitHref="href" MessageSent="ThreadCreated" />
+                    @if (hasThreads)
+                    {
+                        <button class="back-to-chat" type="button" @onclick="BackToChatAsync">
+                            <span aria-hidden="true">←</span> Back to chat
+                        </button>
+                    }
+                </section>
             }
             else
             {
@@ -45,8 +56,18 @@
         </article>
     </main>
 
+    @if (missingThread is { } missing)
+    {
+        <DeletedChatNotice @key="missing.Id" Title="@missing.Title" Dismissed="() => missingThread = null" />
+    }
+
     @if (resizePointerId is not null)
     {
         <div class="sidebar-resize-overlay" aria-hidden="true" @onpointermove="ResizeSidebar"></div>
     }
 </div>
+
+@if (deletionTarget is { } target)
+{
+    <DeleteThreadDialog Thread="target" Cancelled="() => deletionTarget = null" Deleted="OnThreadDeletedAsync" ThreadMissing="OnThreadMissingAsync" />
+}

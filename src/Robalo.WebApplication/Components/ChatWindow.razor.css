@@ -1,6 +1,7 @@
 .chat {
     --scroll-fade: #f3f6fa;
     max-width: 62rem;
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     gap: 1rem;

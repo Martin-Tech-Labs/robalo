@@ -121,6 +121,7 @@ dd {
 }
 
 .floating {
+    position: relative;
     min-width: 0;
 }
 
@@ -133,9 +134,10 @@ dd {
     position: absolute;
     z-index: 3;
     top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(22rem, 100%);
+    /* Align with the badge, shifting left only when the chat pane is narrow. */
+    --panel-width: min(22rem, 100cqw);
+    left: min(0px, 50cqw + 50% - var(--panel-width));
+    width: var(--panel-width);
     max-height: 65dvh;
     overflow-y: auto;
     margin: 0;

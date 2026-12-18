@@ -9,6 +9,9 @@ public partial class ThreadDetails(IJSRuntime jsRuntime)
     private bool hoverEnabled;
 
     [Parameter, EditorRequired]
+    public EventCallback<ThreadListItem> DeleteRequested { get; set; }
+
+    [Parameter, EditorRequired]
     public required ThreadListItem Thread { get; set; }
 
     [Parameter, EditorRequired]
@@ -44,6 +47,12 @@ public partial class ThreadDetails(IJSRuntime jsRuntime)
         }
 
         await ExpandedThreadIdChanged.InvokeAsync(Thread.Id);
+    }
+
+    private async Task RequestDeletionAsync()
+    {
+        await DismissAsync();
+        await DeleteRequested.InvokeAsync(Thread);
     }
 
     private Task DismissAsync()

@@ -1,43 +1,53 @@
-<section class="threads" aria-labelledby="thread-list-heading">
+<section class="threads" @onclick="() => actionsThreadId = null" aria-labelledby="thread-list-heading">
     <div class="threads-heading">
         <h2 id="thread-list-heading">Chats</h2>
         @if (createThreadHref is { } href)
         {
             <button type="button" class="new-thread" @onclick="() => NewThreadRequested.InvokeAsync(href)">
-                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-                    <path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                </svg>
+                <NewChatIcon />
                 New chat
             </button>
         }
     </div>
-    <ScrollPane Label="threads">
+    <ScrollPane Label="chats">
         @if (loadError is not null)
         {
             <div class="thread-status thread-error" role="alert">
-                <p class="thread-error-title">Couldn’t load threads.</p>
+                <p class="thread-error-title">Couldn’t load chats.</p>
                 <p class="thread-error-detail">@loadError</p>
                 <button type="button" class="btn btn-sm btn-outline-light" @onclick="LoadThreadsAsync">Retry</button>
             </div>
         }
         else if (!initialLoadCompleted || threads is null)
         {
-            <p class="thread-status" role="status">Loading threads…</p>
+            <p class="thread-status" role="status">Loading chats…</p>
         }
         else if (threads.Length == 0)
         {
-            <p class="thread-status">No threads yet.</p>
+            <p class="thread-status">No chats yet.</p>
         }
         else
         {
             <ul>
                 @foreach (var thread in threads)
                 {
-                    <li @key="thread.Id" class="@(liveThreadIds.Contains(thread.Id) ? "thread-item--new" : null)">
-                        <ThreadDetails Thread="thread" @bind-ExpandedThreadId="expandedThreadId">
+                    <li @key="thread.Id" class="@(liveThreadIds.Contains(thread.Id) ? "thread-item--new" : null)"
+                        @ontouchstart="BeginSwipe" @ontouchstart:stopPropagation
+                        @ontouchend="args => EndSwipeAsync(args, thread)" @ontouchend:stopPropagation
+                        @ontouchcancel="() => swipeStart = null" @ontouchcancel:stopPropagation>
+                        <ThreadDetails Thread="thread" DeleteRequested="RequestDeletionAsync" @bind-ExpandedThreadId="expandedThreadId">
                             <button type="button" class="thread-title"
                                     aria-current="@(SelectedThreadId == thread.Id ? "true" : null)"
                                     @onclick="() => ThreadSelected.InvokeAsync(thread)">@thread.Title</button>
+                            <button type="button" class="chat-actions" aria-label="@($"Actions for {thread.Title}")"
+                                    aria-expanded="@(actionsThreadId == thread.Id ? "true" : "false")"
+                                    @onclick:stopPropagation
+                                    @onclick="() => actionsThreadId = actionsThreadId == thread.Id ? null : thread.Id">⋯</button>
+                            @if (actionsThreadId == thread.Id)
+                            {
+                                <button type="button" class="delete-chat"
+                                        @onclick="() => RequestDeletionAsync(thread)">Delete</button>
+                            }
                         </ThreadDetails>
                     </li>
                 }

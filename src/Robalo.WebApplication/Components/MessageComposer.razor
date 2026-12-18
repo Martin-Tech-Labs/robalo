@@ -17,7 +17,7 @@
         <textarea class="form-control"
                   aria-label="Message"
                   placeholder="Write a message…"
-                  rows="2"
+                  rows="@DraftRows"
                   @bind="draft"
                   @bind:event="oninput"
                   disabled="@isSubmitting"></textarea>

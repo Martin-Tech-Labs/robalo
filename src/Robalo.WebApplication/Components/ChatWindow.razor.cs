@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using Ganss.Xss;
 using Markdig;
@@ -23,6 +24,12 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     private string? olderLoadError;
     private bool isLoadingOlder;
     private bool disposed;
+
+    [Parameter, EditorRequired]
+    public EventCallback<ThreadListItem> ThreadMissing { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<ThreadListItem> DeleteRequested { get; set; }
 
     [Parameter, EditorRequired]
     public required ThreadListItem Thread { get; set; }
@@ -73,6 +80,10 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound && !disposed)
+        {
+            await ThreadMissing.InvokeAsync(Thread);
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException)
         {

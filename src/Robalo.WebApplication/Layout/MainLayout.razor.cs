@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
+using Robalo.WebApplication.Components;
 
 namespace Robalo.WebApplication.Layout;
 
@@ -9,9 +10,14 @@ public partial class MainLayout(IJSRuntime jsRuntime)
     private const int MinimumSidebarWidth = 224;
     private const int KeyboardResizeStep = 16;
 
+    private ThreadList? threadList;
+    private ThreadListItem? deletionTarget;
+    private ThreadListItem? missingThread;
+    private string? previousThreadId;
     private ThreadListItem? selectedThread;
     private Uri? createThreadHref;
     private string? pendingThreadId;
+    private bool hasThreads;
     private bool sidebarOpen;
     private TouchPoint? swipeStart;
     private int sidebarWidth = 304;
@@ -67,16 +73,46 @@ public partial class MainLayout(IJSRuntime jsRuntime)
         }
     }
 
+    private void RequestDeletion(ThreadListItem thread) => deletionTarget = thread;
+
+    private async Task OnThreadMissingAsync(ThreadListItem thread)
+    {
+        await OnThreadDeletedAsync(thread.Id);
+        missingThread = thread;
+    }
+
+    private async Task OnThreadDeletedAsync(string id)
+    {
+        if (deletionTarget?.Id == id)
+        {
+            deletionTarget = null;
+        }
+
+        if (threadList is not null)
+        {
+            await threadList.RemoveThreadAsync(id, previousThreadId);
+        }
+    }
+
     private void SelectThread(ThreadListItem thread)
     {
         sidebarOpen = false;
         pendingThreadId = null;
+        if (selectedThread is not null && selectedThread.Id != thread.Id)
+        {
+            previousThreadId = selectedThread.Id;
+        }
+
         selectedThread = thread;
     }
+
+    private Task BackToChatAsync() =>
+        threadList?.SelectPreviousOrLatestAsync(previousThreadId) ?? Task.CompletedTask;
 
     private void StartNewThread(Uri href)
     {
         sidebarOpen = false;
+        previousThreadId = selectedThread?.Id ?? previousThreadId;
         selectedThread = null;
         pendingThreadId = null;
         createThreadHref = href;

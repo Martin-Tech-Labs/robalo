@@ -366,6 +366,13 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
     internal async Task<ThreadListItem?> GetThreadAsync(Uri href, CancellationToken cancellationToken) =>
         await LoadThread(await GetJsonAsync(href, ControllerJsonContext.Default.ThreadResponse, cancellationToken), cancellationToken);
 
+    internal async Task DeleteThreadAsync(Uri selfHref, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, selfHref);
+        using var response = await SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
     internal async Task<MessagePageResult> GetMessagePageAsync(Uri pageHref, CancellationToken cancellationToken)
     {
         var page = await GetMessages(pageHref, cancellationToken);
@@ -449,7 +456,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
 
         if (!string.IsNullOrWhiteSpace(thread.Title))
         {
-            return new ThreadListItem(thread.ThreadId, thread.Title, thread.CreatedOn, thread.ModifiedOn, thread.Links.Messages.Href);
+            return new ThreadListItem(thread.ThreadId, thread.Title, thread.CreatedOn, thread.ModifiedOn, thread.Links.Self.Href, thread.Links.Messages.Href);
         }
 
         if (page.Links.Prev is not null)
@@ -464,7 +471,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         }
 
         var title = GetThreadTitle(content);
-        return new ThreadListItem(thread.ThreadId, title, thread.CreatedOn, thread.ModifiedOn, thread.Links.Messages.Href);
+        return new ThreadListItem(thread.ThreadId, title, thread.CreatedOn, thread.ModifiedOn, thread.Links.Self.Href, thread.Links.Messages.Href);
     }
 
     private static string GetThreadTitle(string content)
@@ -604,7 +611,7 @@ internal sealed record SendMessageResponse(string ThreadId);
 internal sealed record CreateMessageRequest(string Content);
 internal sealed record ThreadListResult(ThreadListItem[] Threads, Uri SelfHref);
 internal sealed record MessagePageResult(MessageResponse[] Messages, Uri? PreviousHref);
-public sealed record ThreadListItem(string Id, string Title, DateTimeOffset CreatedOn, DateTimeOffset ModifiedOn, Uri MessagesHref);
+public sealed record ThreadListItem(string Id, string Title, DateTimeOffset CreatedOn, DateTimeOffset ModifiedOn, Uri SelfHref, Uri MessagesHref);
 
 internal sealed record ServiceDiscoveryResponse([property: JsonPropertyName("_links")] ServiceDiscoveryLinks? Links);
 internal sealed record ServiceDiscoveryLinks(ControllerLink? Threads, ControllerLink? Events, ControllerLink? OperationalEvents);
@@ -632,7 +639,7 @@ internal sealed record ThreadResponse(
     DateTimeOffset CreatedOn,
     DateTimeOffset ModifiedOn,
     [property: JsonPropertyName("_links")] ThreadLinks Links);
-internal sealed record ThreadLinks(ControllerLink Messages);
+internal sealed record ThreadLinks(ControllerLink Self, ControllerLink Messages);
 internal sealed record MessagePageResponse(
     [property: JsonPropertyName("_embedded")] MessagePageEmbedded Embedded,
     [property: JsonPropertyName("_links")] MessagePageLinks Links);
