@@ -1,6 +1,5 @@
-<section class="threads" @onclick="() => actionsThreadId = null" aria-labelledby="thread-list-heading">
+<section class="threads" @onclick="() => actionsThreadId = null" aria-label="Chats">
     <div class="threads-heading">
-        <h2 id="thread-list-heading">Chats</h2>
         @if (createThreadHref is { } href)
         {
             <button type="button" class="new-thread" @onclick="() => NewThreadRequested.InvokeAsync(href)">

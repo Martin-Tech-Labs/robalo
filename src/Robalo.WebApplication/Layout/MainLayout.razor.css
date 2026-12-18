@@ -16,6 +16,20 @@ article.content:has(> .new-chat) {
     padding-top: 0;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .new-chat,
+    article ::deep .chat {
+        animation: chat-enter 250ms ease-out;
+    }
+}
+
+@keyframes chat-enter {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
 .new-chat {
     display: flex;
     flex-direction: column;
