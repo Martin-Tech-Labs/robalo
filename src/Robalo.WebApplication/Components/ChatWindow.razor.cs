@@ -18,10 +18,12 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     private readonly Lock appendLock = new();
     private IDisposable? threadSubscription;
     private ChatMessage[]? messages;
+    private MessageResponse? checkpoint;
     private Uri? previousMessagesHref;
     private string? expandedThreadId;
     private string? loadError;
     private string? olderLoadError;
+    private bool isLoading;
     private bool isLoadingOlder;
     private bool disposed;
 
@@ -41,8 +43,34 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     protected override Task OnInitializedAsync()
     {
         controller.ActivityChanged += OnActivityChanged;
-        return LoadMessagesAsync();
+        controller.ConnectionChanged += OnConnectionChanged;
+        if (controller.Cache.Open(Thread.Id) is { } cached)
+        {
+            messages = OrderMessages(cached.Messages.Select(ToChatMessage));
+            previousMessagesHref = cached.PreviousHref;
+            checkpoint = cached.Checkpoint;
+        }
+
+        return controller.IsOnline ? LoadMessagesAsync() : Task.CompletedTask;
     }
+
+    private void OnConnectionChanged() => _ = InvokeAsync(async () =>
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        if (controller.IsOnline)
+        {
+            await LoadMessagesAsync();
+        }
+
+        if (!disposed)
+        {
+            StateHasChanged();
+        }
+    });
 
     private void OnActivityChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -50,6 +78,7 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     {
         disposed = true;
         controller.ActivityChanged -= OnActivityChanged;
+        controller.ConnectionChanged -= OnConnectionChanged;
         threadSubscription?.Dispose();
         threadSubscription = null;
         lifetime.Cancel();
@@ -58,10 +87,14 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
 
     private async Task LoadMessagesAsync()
     {
+        if (isLoading || disposed || !controller.IsOnline)
+        {
+            return;
+        }
+
+        isLoading = true;
         loadError = null;
         olderLoadError = null;
-        previousMessagesHref = null;
-        isLoadingOlder = false;
         var cancellationToken = lifetime.Token;
         try
         {
@@ -71,12 +104,32 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
                 return;
             }
 
-            messages = OrderMessages(page.Messages.Select(message => new ChatMessage(message, RenderMarkdown(message.Content))));
-            previousMessagesHref = page.PreviousHref;
-            threadSubscription?.Dispose();
-            threadSubscription = page.Messages.Length > 0
-                ? controller.SubscribeThreadEvents(page.Messages[^1].Links.Events.Href, OnMessageReceived)
-                : null;
+            if (checkpoint is null)
+            {
+                messages = OrderMessages(page.Messages.Select(ToChatMessage));
+                previousMessagesHref = page.PreviousHref;
+                checkpoint = page.Messages.LastOrDefault();
+                controller.Cache.SaveInitialPage(Thread.Id, page);
+            }
+            else
+            {
+                // A refresh must never extend the history backwards. Keep the saved previous-page link.
+                var newer = page.Messages.Where(message => message.MessageNumber > checkpoint.MessageNumber).ToArray();
+                if (newer.Length > 0)
+                {
+                    MergeMessages(newer);
+                    foreach (var message in newer)
+                    {
+                        controller.Cache.Append(Thread.Id, message);
+                    }
+                }
+            }
+
+            // Replay from the last confirmed cursor, even if the gap exceeds the latest page.
+            if (threadSubscription is null && checkpoint is not null)
+            {
+                threadSubscription = controller.SubscribeThreadEvents(checkpoint.Links.Events.Href, OnMessageReceived);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -87,7 +140,11 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException)
         {
-            loadError = ControllerClient.FormatError(exception);
+            loadError = "Couldn’t refresh this conversation. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
         }
     }
 
@@ -99,7 +156,7 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
 
     private async Task LoadOlderMessagesAsync()
     {
-        if (disposed || isLoadingOlder || olderLoadError is not null || previousMessagesHref is not { } pageHref)
+        if (disposed || !controller.IsOnline || isLoadingOlder || olderLoadError is not null || previousMessagesHref is not { } pageHref)
         {
             return;
         }
@@ -121,12 +178,8 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
                     return;
                 }
 
-                var existing = messages ?? [];
-                var existingIds = new HashSet<string>(existing.Select(entry => entry.Message.MessageId));
-                var older = page.Messages
-                    .Where(message => existingIds.Add(message.MessageId))
-                    .Select(message => new ChatMessage(message, RenderMarkdown(message.Content)));
-                messages = OrderMessages([.. existing, .. older]);
+                MergeMessages(page.Messages);
+                controller.Cache.SaveOlderPage(Thread.Id, page);
                 previousMessagesHref = page.PreviousHref;
             }
         }
@@ -137,7 +190,7 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
         {
             if (!disposed)
             {
-                olderLoadError = ControllerClient.FormatError(exception);
+                olderLoadError = "Couldn’t load older messages.";
             }
         }
         finally
@@ -147,6 +200,16 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
                 isLoadingOlder = false;
             }
         }
+    }
+
+    private static ChatMessage ToChatMessage(MessageResponse message) =>
+        new(message, RenderMarkdown(message.Content));
+
+    private void MergeMessages(MessageResponse[] page)
+    {
+        var existing = messages ?? [];
+        var ids = existing.Select(entry => entry.Message.MessageId).ToHashSet();
+        messages = OrderMessages(existing.Concat(page.Where(message => ids.Add(message.MessageId)).Select(ToChatMessage)));
     }
 
     private void OnMessageReceived(StreamMessage message) =>
@@ -161,20 +224,18 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
                 return;
             }
 
+            var response = message.ToResponse();
+            controller.Cache.Append(message.ThreadId, response, fromThreadStream: true);
+            if (checkpoint is null || response.MessageNumber > checkpoint.MessageNumber)
+            {
+                checkpoint = response;
+            }
+
             if (messages.Any(existing => existing.Message.MessageId == message.MessageId))
             {
                 return;
             }
 
-            var response = new MessageResponse(
-                message.MessageId,
-                message.MessageNumber,
-                message.EventType,
-                message.Content,
-                message.CreatedOn,
-                message.Model,
-                message.RepliedToMessageId,
-                message.Links);
             messages = OrderMessages([.. messages, new ChatMessage(response, RenderMarkdown(message.Content), IsLive: true)]);
         }
 

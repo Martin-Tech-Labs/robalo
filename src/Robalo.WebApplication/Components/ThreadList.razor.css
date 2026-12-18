@@ -243,6 +243,11 @@ li {
     font-weight: 600;
 }
 
-.delete-chat:hover {
+.delete-chat:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.delete-chat:enabled:hover {
     background: #a51e32;
 }

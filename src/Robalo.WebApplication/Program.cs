@@ -31,6 +31,7 @@ builder.Services.AddScoped(_ => new HttpClient());
 builder.Services.AddSingleton(new ControllerOptions(controllerUri));
 builder.Services.AddSingleton<RelativeTimeService>();
 builder.Services.AddScoped<ControllerClient>();
+builder.Services.AddScoped<MessageDrafts>();
 
 await using var host = builder.Build();
 host.Services.GetRequiredService<ControllerClient>().StartMessageSubscription();

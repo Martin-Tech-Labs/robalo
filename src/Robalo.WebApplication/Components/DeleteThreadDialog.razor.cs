@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components.Web;
 
 namespace Robalo.WebApplication.Components;
 
-public partial class DeleteThreadDialog(ControllerClient controller) : IDisposable
+public partial class DeleteThreadDialog(ControllerClient controller, ILogger<DeleteThreadDialog> logger) : IDisposable
 {
     private readonly CancellationTokenSource lifetime = new();
     private ElementReference cancelButton;
@@ -36,7 +36,7 @@ public partial class DeleteThreadDialog(ControllerClient controller) : IDisposab
 
     private async Task DeleteAsync()
     {
-        if (deleting)
+        if (deleting || !controller.IsOnline)
         {
             return;
         }
@@ -56,10 +56,11 @@ public partial class DeleteThreadDialog(ControllerClient controller) : IDisposab
             await ThreadMissing.InvokeAsync(Thread);
             return;
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or IOException)
         {
+            logger.LogWarning(exception, "Could not delete chat {ThreadId}.", Thread.Id);
             deleting = false;
-            error = $"Couldn’t delete this chat. {ControllerClient.FormatError(exception)}";
+            error = "Couldn’t delete this chat. Please try again in a moment.";
             return;
         }
 

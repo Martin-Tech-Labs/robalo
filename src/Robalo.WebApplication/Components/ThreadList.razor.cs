@@ -103,7 +103,7 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
             return;
         }
 
-        if (distance >= 160)
+        if (distance >= 160 && controller.IsOnline)
         {
             await RequestDeletionAsync(thread);
             return;
@@ -131,6 +131,7 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
     protected override Task OnInitializedAsync()
     {
         controller.MessageReceived += OnMessageReceived;
+        controller.ConnectionChanged += OnConnectionChanged;
         return LoadThreadsAsync();
     }
 
@@ -154,10 +155,21 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
     public async ValueTask DisposeAsync()
     {
         controller.MessageReceived -= OnMessageReceived;
+        controller.ConnectionChanged -= OnConnectionChanged;
         await lifetime.CancelAsync();
 
         lifetime.Dispose();
     }
+
+    private void OnConnectionChanged() => _ = InvokeAsync(async () =>
+    {
+        if (controller.IsOnline && loadError is not null)
+        {
+            await LoadThreadsAsync();
+        }
+
+        StateHasChanged();
+    });
 
     private async Task LoadThreadsAsync()
     {
@@ -188,7 +200,8 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
         }
         catch (Exception exception)
         {
-            loadError = ControllerClient.FormatError(exception);
+            logger.LogWarning(exception, "Could not load chats.");
+            loadError = "Please try again in a moment.";
         }
         finally
         {

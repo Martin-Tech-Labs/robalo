@@ -13,7 +13,7 @@
         <div class="actions">
             <button type="button" class="btn btn-light" @ref="cancelButton" disabled="@deleting"
                     @onclick="Cancelled">Cancel</button>
-            <button type="button" class="btn btn-danger" disabled="@deleting" @onclick="DeleteAsync">
+            <button type="button" class="btn btn-danger" disabled="@(deleting || !controller.IsOnline)" @onclick="DeleteAsync">
                 @(deleting ? "Deleting…" : "Delete chat")
             </button>
         </div>

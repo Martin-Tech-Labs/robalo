@@ -5,7 +5,7 @@ using Robalo.WebApplication.Components;
 
 namespace Robalo.WebApplication.Layout;
 
-public partial class MainLayout(IJSRuntime jsRuntime)
+public partial class MainLayout(IJSRuntime jsRuntime, ControllerClient controller, MessageDrafts drafts) : IDisposable
 {
     private const int MinimumSidebarWidth = 224;
     private const int KeyboardResizeStep = 16;
@@ -27,6 +27,12 @@ public partial class MainLayout(IJSRuntime jsRuntime)
     private int resizeStartWidth;
     private ElementReference pageContainer;
     private ElementReference divider;
+
+    protected override void OnInitialized() => controller.ConnectionChanged += OnConnectionChanged;
+
+    private void OnConnectionChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => controller.ConnectionChanged -= OnConnectionChanged;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -73,7 +79,13 @@ public partial class MainLayout(IJSRuntime jsRuntime)
         }
     }
 
-    private void RequestDeletion(ThreadListItem thread) => deletionTarget = thread;
+    private void RequestDeletion(ThreadListItem thread)
+    {
+        if (controller.IsOnline)
+        {
+            deletionTarget = thread;
+        }
+    }
 
     private async Task OnThreadMissingAsync(ThreadListItem thread)
     {
@@ -83,6 +95,8 @@ public partial class MainLayout(IJSRuntime jsRuntime)
 
     private async Task OnThreadDeletedAsync(string id)
     {
+        controller.Cache.Remove(id);
+        drafts.Remove(id);
         if (deletionTarget?.Id == id)
         {
             deletionTarget = null;

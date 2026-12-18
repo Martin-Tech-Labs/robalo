@@ -4,14 +4,22 @@ using Microsoft.AspNetCore.Components;
 
 namespace Robalo.WebApplication.Components;
 
-public partial class MessageComposer(ControllerClient controller) : IDisposable
+public partial class MessageComposer(ControllerClient controller, MessageDrafts drafts) : IDisposable
 {
     private readonly CancellationTokenSource lifetime = new();
-    private string draft = string.Empty;
+    private string Draft
+    {
+        get => drafts.Get(DraftKey);
+        set => drafts.Set(DraftKey, value);
+    }
+
     private string? error;
     private string? lengthNotice;
     private bool isSubmitting;
     private bool disposed;
+
+    [Parameter, EditorRequired]
+    public required string DraftKey { get; set; }
 
     [Parameter]
     public EventCallback ThreadMissing { get; set; }
@@ -22,19 +30,26 @@ public partial class MessageComposer(ControllerClient controller) : IDisposable
     [Parameter]
     public EventCallback<string> MessageSent { get; set; }
 
+    private bool CanSend => controller.IsOnline && !isSubmitting && !string.IsNullOrWhiteSpace(Draft);
+
+    protected override void OnInitialized() => controller.ConnectionChanged += OnConnectionChanged;
+
+    private void OnConnectionChanged() => _ = InvokeAsync(StateHasChanged);
+
     // Browsers without field-sizing still grow for explicit line breaks.
-    private int DraftRows => Math.Clamp(1 + draft.AsSpan().Count('\n'), 2, 8);
+    private int DraftRows => Math.Clamp(1 + Draft.AsSpan().Count('\n'), 2, 8);
 
     public void Dispose()
     {
         disposed = true;
+        controller.ConnectionChanged -= OnConnectionChanged;
         lifetime.Cancel();
         lifetime.Dispose();
     }
 
     private async Task SubmitAsync()
     {
-        if (isSubmitting || string.IsNullOrWhiteSpace(draft))
+        if (!CanSend)
         {
             return;
         }
@@ -42,7 +57,7 @@ public partial class MessageComposer(ControllerClient controller) : IDisposable
         isSubmitting = true;
         error = null;
         lengthNotice = null;
-        var content = draft;
+        var content = Draft;
         try
         {
             var threadId = await controller.SendMessageAsync(SubmitHref, content, lifetime.Token);
@@ -51,7 +66,7 @@ public partial class MessageComposer(ControllerClient controller) : IDisposable
                 return;
             }
 
-            draft = string.Empty;
+            Draft = string.Empty;
             await MessageSent.InvokeAsync(threadId);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
@@ -71,7 +86,9 @@ public partial class MessageComposer(ControllerClient controller) : IDisposable
         {
             if (!disposed)
             {
-                error = ControllerClient.FormatError(exception);
+                error = !controller.IsOnline || exception is HttpRequestException { StatusCode: null } or OperationCanceledException
+                    ? "The connection was interrupted. Check the chat before sending again. Your draft is still here."
+                    : ControllerClient.FormatError(exception);
             }
         }
         finally

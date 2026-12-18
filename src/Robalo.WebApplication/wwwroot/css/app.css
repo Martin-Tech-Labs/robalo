@@ -81,23 +81,36 @@ a, .btn-link {
     }
 
 .loading-progress {
-    width: 4rem;
-    height: 4rem;
-    border: 0.5rem solid #d5e1ec;
-    border-top-color: #1b6ec2;
-    border-radius: 50%;
-    animation: startup-spin 0.9s linear infinite;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 1.75rem;
+    width: min(21rem, 72vw);
 }
 
-@keyframes startup-spin {
-    to {
-        transform: rotate(360deg);
+.loading-progress img {
+    width: 100%;
+    height: auto;
+}
+
+.loading-progress::after {
+    content: "";
+    width: 40%;
+    height: 0.25rem;
+    border-radius: 1rem;
+    background: #206b88;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .loading-progress::after {
+        animation: loading-pulse 1.4s ease-in-out infinite alternate;
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .loading-progress {
-        animation-duration: 2.4s;
+@keyframes loading-pulse {
+    from {
+        opacity: 0.35;
+        transform: scaleX(0.45);
     }
 }
 

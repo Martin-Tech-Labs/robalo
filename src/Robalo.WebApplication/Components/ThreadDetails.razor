@@ -55,6 +55,6 @@
             </div>
             <div><dt>Identifier</dt><dd class="thread-id">@Thread.Id</dd></div>
         </dl>
-        <button type="button" class="btn btn-outline-danger w-100" @onclick="RequestDeletionAsync">Delete chat</button>
+        <button type="button" class="btn btn-outline-danger w-100" disabled="@(!CanDelete)" @onclick="RequestDeletionAsync">Delete chat</button>
     </div>
 </div>

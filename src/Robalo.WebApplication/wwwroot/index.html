@@ -4,12 +4,15 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Robalo.WebApplication</title>
+    <title>Robalo</title>
+    <meta name="apple-mobile-web-app-title" content="Robalo" />
     <base href="./" />
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="css/app.css" />
-    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
     <link href="Robalo.WebApplication.styles.css" rel="stylesheet" />
     <script type="importmap"></script>
 </head>
@@ -18,6 +21,7 @@
     <div id="app"></div>
     <div id="startup-progress">
         <div class="loading-progress" role="status">
+            <img src="robalo.svg" alt="" width="2064" height="465" />
             <span class="visually-hidden">Loading Robalo…</span>
         </div>
     </div>
@@ -90,20 +94,22 @@
                     window.robaloUi.unobserveScroll(element);
                     let canScrollUp = false;
                     let canScrollDown = false;
-                    let nearTop = false;
-                    let previousRange = 0;
-                    const notify = () => {
+                    let previousScrollTop = element.scrollTop;
+                    let fillingViewport = loadAtTop;
+                    const notify = (event) => {
                         const range = element.scrollHeight - element.clientHeight;
                         // In a reversed column, scrollTop is zero at the bottom and negative above it.
                         const offset = element.scrollTop + (startAtBottom ? range : 0);
-                        if (loadAtTop) {
-                            const withinThreshold = element.clientHeight > 0 && offset <= 120;
-                            // Recheck after a page loads if the content still barely fills the viewport.
-                            if (withinThreshold && (!nearTop || range !== previousRange || range === 0)) {
+                        if (loadAtTop && element.clientHeight > 0) {
+                            const scrollingUp = event.type === "scroll" && element.scrollTop < previousScrollTop;
+                            previousScrollTop = element.scrollTop;
+                            // Once the first pages fill the pane, resizing or reconnecting must not load history.
+                            if (range > 0) {
+                                fillingViewport = false;
+                            }
+                            if (fillingViewport || (scrollingUp && offset <= 120)) {
                                 dotNetRef.invokeMethodAsync("ReachedTopAsync").catch(() => {});
                             }
-                            nearTop = withinThreshold;
-                            previousRange = range;
                         }
                         const up = range > 1 && offset > 1;
                         const down = range > 1 && offset < range - 1;

@@ -35,7 +35,7 @@ h1 {
 
 @media (max-width: 640px) {
     .chat {
-        height: 100dvh;
+        height: var(--chat-height, 100dvh);
         max-height: none;
         gap: 0.5rem;
         padding-block: 0 max(0.75rem, env(safe-area-inset-bottom));
@@ -50,178 +50,99 @@ h1 {
     }
 }
 
-.chat-typing,
-.chat-compacting {
+.chat-activity {
     display: flex;
-    align-items: baseline;
-    gap: 0.2rem;
+    align-items: center;
+    gap: 0.45rem;
     padding-inline: 0.5rem;
-    color: #485d70;
+    color: #206b88;
     font-size: 0.875rem;
 }
 
-.chat-compacting {
-    align-self: flex-start;
-    align-items: center;
-    gap: 0.55rem;
-    padding: 0.45rem 0.85rem;
-    border: 1px solid #bcd3fb;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #eef5ff 0%, #f4efff 50%, #eef5ff 100%);
-    background-size: 200% 100%;
-    color: #1f4e9c;
-    font-weight: 600;
-    box-shadow: 0 2px 10px rgba(37, 99, 235, 0.12);
-}
-
-.chat-compacting-icon {
-    position: relative;
-    display: inline-block;
+.chat-activity svg {
     flex: none;
-    width: 1.1rem;
-    height: 0.8rem;
+    fill: currentColor;
 }
 
-.chat-compacting-icon span {
-    position: absolute;
-    left: 0;
-    height: 0.22rem;
-    border-radius: 999px;
-    background: #2563eb;
-    transform-origin: left center;
-    --fold-y: 0rem;
-    --merge-scale: 1;
-    --merge-opacity: 1;
+.chat-activity g {
+    transform-box: fill-box;
+    transform-origin: center;
 }
 
-.chat-compacting-icon span:nth-child(1) {
-    top: 0;
-    width: 0.85rem;
-    --fold-y: 0.29rem;
-    --merge-scale: 0.3;
-    --merge-opacity: 0;
-}
-
-.chat-compacting-icon span:nth-child(2) {
-    top: 0.29rem;
-    width: 1.1rem;
-    --merge-scale: 0.45;
-    box-shadow: 0 0 0.25rem rgba(37, 99, 235, 0.4);
-}
-
-.chat-compacting-icon span:nth-child(3) {
-    top: 0.58rem;
-    width: 0.75rem;
-    --fold-y: -0.29rem;
-    --merge-scale: 0.3;
-    --merge-opacity: 0;
-}
-
-.chat-compacting-icon::after {
-    content: "";
-    position: absolute;
-    top: -0.16rem;
-    right: -0.18rem;
-    width: 0.4rem;
-    height: 0.4rem;
-    background: #f59e0b;
-    clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
+.joining-fish {
     opacity: 0;
-    transform: scale(0) rotate(0deg);
+}
+
+.activity-dots {
+    display: inline-flex;
+    letter-spacing: 0.08em;
+    font-weight: 700;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .chat-compacting {
-        animation: compacting-sheen 1.8s linear infinite;
+    .swimming-fish {
+        animation: swim 1.8s ease-in-out infinite;
     }
 
-    .chat-compacting-icon span {
-        animation: compacting 1.2s cubic-bezier(0.6, 0, 0.3, 1.25) infinite;
+    .chat-activity circle {
+        animation: bubble 1.8s ease-out infinite;
     }
 
-    .chat-compacting-icon::after {
-        animation: compacting-spark 1.2s ease-out infinite;
-    }
-}
-
-@keyframes compacting-sheen {
-    from {
-        background-position: 200% 0;
+    .chat-activity circle:nth-child(2) {
+        animation-delay: -0.3s;
     }
 
-    to {
-        background-position: -200% 0;
-    }
-}
-
-@keyframes compacting {
-    0%, 8%, 100% {
-        opacity: 1;
-        transform: translateY(0) scaleX(1);
+    .chat-activity circle:nth-child(3) {
+        animation-delay: -0.6s;
     }
 
-    32% {
-        opacity: var(--merge-opacity);
-        transform: translateY(calc(var(--fold-y) * 1.08)) scaleX(calc(var(--merge-scale) * 0.85));
+    .compacting-fish {
+        animation: compact 2.4s ease-in-out infinite;
     }
 
-    45%, 56% {
-        opacity: var(--merge-opacity);
-        transform: translateY(var(--fold-y)) scaleX(var(--merge-scale));
+    .joining-fish {
+        animation: join 2.4s ease-in-out infinite;
     }
 
-    66% {
-        opacity: var(--merge-opacity);
-        transform: translateY(var(--fold-y)) scaleX(calc(var(--merge-scale) * 1.45));
+    .activity-dots span {
+        animation: dot-pulse 1.2s ease-in-out infinite;
     }
 
-    84% {
-        opacity: 1;
-        transform: translateY(0) scaleX(1);
+    .activity-dots span:nth-child(2) {
+        animation-delay: 0.2s;
+    }
+
+    .activity-dots span:nth-child(3) {
+        animation-delay: 0.4s;
     }
 }
 
-@keyframes compacting-spark {
-    0%, 54% {
-        opacity: 0;
-        transform: scale(0) rotate(0deg);
-    }
-
-    66% {
-        opacity: 1;
-        transform: scale(1) rotate(45deg);
-    }
-
-    86%, 100% {
-        opacity: 0;
-        transform: scale(0.2) rotate(110deg);
-    }
+@keyframes swim {
+    0%, 100% { transform: translateX(0) rotate(3deg); }
+    50% { transform: translate(18%, -10%) rotate(-5deg); }
 }
 
-.chat-typing span {
-    width: 0.3rem;
-    height: 0.3rem;
-    border-radius: 50%;
-    background: currentColor;
+@keyframes bubble {
+    0% { opacity: 0; }
+    20% { opacity: 0.8; }
+    80%, 100% { opacity: 0; transform: translate(-5px, -6px); }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .chat-typing span {
-        animation: typing 1.2s ease-in-out infinite;
-    }
-
-    .chat-typing span:nth-child(2) {
-        animation-delay: 0.15s;
-    }
-
-    .chat-typing span:nth-child(3) {
-        animation-delay: 0.3s;
-    }
+@keyframes compact {
+    0%, 100% { transform: none; }
+    25% { transform: translate(-30%, -55%) scale(0.75); }
+    60% { transform: translateX(12%) scale(1.1); }
 }
 
-@keyframes typing {
-    0%, 60%, 100% { opacity: 0.5; }
-    30% { opacity: 1; transform: translateY(-0.2rem); }
+@keyframes join {
+    0%, 100% { opacity: 0; transform: translate(-85%, 55%) scale(0.65); }
+    25% { opacity: 1; transform: translate(-55%, 55%) scale(0.75); }
+    54%, 85% { opacity: 0; transform: translateX(12%) scale(0.85); }
+}
+
+@keyframes dot-pulse {
+    0%, 60%, 100% { opacity: 0.25; }
+    30% { opacity: 1; transform: translateY(-0.15rem); }
 }
 
 .chat-history-content {

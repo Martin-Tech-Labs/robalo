@@ -16,14 +16,14 @@
     <div class="message-composer-row">
         <textarea class="form-control"
                   aria-label="Message"
-                  placeholder="Write a message…"
+                  placeholder="Send a message to Robalo…"
                   rows="@DraftRows"
-                  @bind="draft"
+                  @bind="Draft"
                   @bind:event="oninput"
                   disabled="@isSubmitting"></textarea>
         <button type="submit"
                 class="btn btn-primary"
-                disabled="@(isSubmitting || string.IsNullOrWhiteSpace(draft))">
+                disabled="@(!CanSend)" title="@(controller.IsOnline ? null : "Sending will be available when you reconnect.")">
             @(isSubmitting ? "Sending…" : "Send")
         </button>
     </div>

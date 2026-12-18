@@ -9,7 +9,11 @@
         }
     </div>
     <ScrollPane Label="chats">
-        @if (loadError is not null)
+        @if (loadError is not null && !controller.IsOnline)
+        {
+            <p class="thread-status" role="status">Chats will load when you reconnect.</p>
+        }
+        else if (loadError is not null)
         {
             <div class="thread-status thread-error" role="alert">
                 <p class="thread-error-title">Couldn’t load chats.</p>
@@ -34,7 +38,7 @@
                         @ontouchstart="BeginSwipe" @ontouchstart:stopPropagation
                         @ontouchend="args => EndSwipeAsync(args, thread)" @ontouchend:stopPropagation
                         @ontouchcancel="() => swipeStart = null" @ontouchcancel:stopPropagation>
-                        <ThreadDetails Thread="thread" DeleteRequested="RequestDeletionAsync" @bind-ExpandedThreadId="expandedThreadId">
+                        <ThreadDetails Thread="thread" CanDelete="controller.IsOnline" DeleteRequested="RequestDeletionAsync" @bind-ExpandedThreadId="expandedThreadId">
                             <button type="button" class="thread-title"
                                     aria-current="@(SelectedThreadId == thread.Id ? "true" : null)"
                                     @onclick="() => ThreadSelected.InvokeAsync(thread)">@thread.Title</button>
@@ -44,7 +48,7 @@
                                     @onclick="() => actionsThreadId = actionsThreadId == thread.Id ? null : thread.Id">⋯</button>
                             @if (actionsThreadId == thread.Id)
                             {
-                                <button type="button" class="delete-chat"
+                                <button type="button" class="delete-chat" disabled="@(!controller.IsOnline)"
                                         @onclick="() => RequestDeletionAsync(thread)">Delete</button>
                             }
                         </ThreadDetails>

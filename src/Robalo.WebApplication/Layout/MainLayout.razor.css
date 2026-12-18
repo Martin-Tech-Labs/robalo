@@ -34,34 +34,22 @@ article.content:has(> .new-chat) {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-height: 100dvh;
+    min-height: var(--chat-height, 100dvh);
     max-width: 44rem;
     margin-inline: auto;
     padding-block: 3.5rem;
     overflow-wrap: anywhere;
 }
 
-.new-chat ::deep .new-chat-icon {
-    width: 56px;
-    height: 56px;
+.new-chat-logo {
     align-self: center;
-    padding: 0.75rem;
-    border-radius: 1.1rem;
-    color: #295e91;
-    background: #dceafb;
+    width: min(16rem, 72%);
+    height: auto;
+    margin-bottom: 2rem;
 }
 
-.new-chat h1 {
-    margin: 1rem 0 0.4rem;
-    text-align: center;
-    font-size: clamp(1.6rem, 3vw, 2rem);
-    font-weight: 650;
-}
-
-.new-chat p {
-    text-align: center;
-    color: #51667b;
-    margin-bottom: 1.5rem;
+.new-chat ::deep .offline-notice {
+    margin-bottom: 1rem;
 }
 
 .new-chat ::deep .message-composer {
@@ -93,6 +81,26 @@ article.content:has(> .new-chat) {
     background: #1c3045;
 }
 
+.connection-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding-top: 0.75rem;
+    color: #eef4fa;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.connection-status::before {
+    content: "";
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: #f5bf36;
+}
+
+.mobile-banner,
 .thread-menu,
 .sidebar-divider,
 .sidebar-resize-overlay {
@@ -100,6 +108,18 @@ article.content:has(> .new-chat) {
 }
 
 @media (max-width: 640px) {
+    .mobile-banner {
+        display: flex;
+        height: 3rem;
+        padding: 0 3rem;
+        background: #fff4cf;
+        color: #684e0f;
+    }
+
+    .mobile-banner + article {
+        --chat-height: calc(100dvh - 3rem);
+    }
+
     .sidebar {
         position: fixed;
         inset: 0;

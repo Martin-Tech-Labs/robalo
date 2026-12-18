@@ -9,6 +9,9 @@ public partial class ThreadDetails(IJSRuntime jsRuntime)
     private bool hoverEnabled;
 
     [Parameter, EditorRequired]
+    public bool CanDelete { get; set; }
+
+    [Parameter, EditorRequired]
     public EventCallback<ThreadListItem> DeleteRequested { get; set; }
 
     [Parameter, EditorRequired]

@@ -14,6 +14,85 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
     private readonly CancellationTokenSource subscriptionCancellation = new();
     private readonly Dictionary<string, ThreadActivity> activities = new();
     private Task? subscription;
+    private Task? recovery;
+
+    internal ChatMessageCache Cache { get; } = new();
+    internal bool IsOnline { get; private set; } = true;
+    internal event Action? ConnectionChanged;
+
+    private Task CheckConnectionAsync()
+    {
+        if (recovery is null || recovery.IsCompleted)
+        {
+            recovery = WaitForControllerAsync(subscriptionCancellation.Token);
+        }
+
+        return recovery;
+    }
+
+    private async Task WaitForControllerAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                // Bypass SendAsync so a failed probe cannot trigger another probe.
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(TimeSpan.FromSeconds(5));
+                var discovery = await httpClient.GetFromJsonAsync(options.ControllerUrl,
+                    ControllerJsonContext.Default.ServiceDiscoveryResponse, timeout.Token);
+                if (discovery?.Links is null)
+                {
+                    throw new JsonException("Missing Controller discovery links.");
+                }
+
+                SetOnline(true);
+                return;
+            }
+            catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException or OperationCanceledException)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                logger.LogDebug(exception, "Waiting for the Controller to reconnect.");
+                SetOnline(false);
+            }
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+        }
+    }
+
+    private void SetOnline(bool online)
+    {
+        if (IsOnline == online)
+        {
+            return;
+        }
+
+        IsOnline = online;
+        if (!online)
+        {
+            ResetActivity();
+        }
+
+        ConnectionChanged?.Invoke();
+    }
+
+    private async Task WaitForStreamRetryAsync(CancellationToken cancellationToken)
+    {
+        // A healthy Controller can still close a stream. Throttle retries without disabling the UI.
+        var delay = Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+        await Task.WhenAll(CheckConnectionAsync().WaitAsync(cancellationToken), delay);
+    }
 
     internal event Action<StreamMessage>? MessageReceived;
 
@@ -182,6 +261,11 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
             await subscription;
         }
 
+        if (recovery is not null)
+        {
+            await recovery;
+        }
+
         subscriptionCancellation.Dispose();
     }
 
@@ -214,14 +298,10 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
             {
                 logger.LogWarning(exception, "The Controller {EventType} stream was interrupted.", typeof(T).Name);
             }
-            finally
-            {
-                ResetActivity();
-            }
 
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+                await WaitForStreamRetryAsync(cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -266,15 +346,16 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
                     logger.LogWarning(exception, "The Controller thread message stream was interrupted.");
                 }
 
-                try
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                if (cancellationToken.IsCancellationRequested)
                 {
                     return;
                 }
+
+                await WaitForStreamRetryAsync(cancellationToken);
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
         }
         catch (Exception exception)
         {
@@ -311,6 +392,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
 
     private void NotifyMessageReceived(StreamMessage message)
     {
+        Cache.Append(message.ThreadId, message.ToResponse());
         var activity = GetActivity(message.ThreadId);
         var previous = activity.Current;
         switch (message.EventType)
@@ -494,7 +576,8 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
 
     private async Task<T> GetJsonAsync<T>(Uri targetUri, JsonTypeInfo<T> jsonTypeInfo, CancellationToken cancellationToken)
     {
-        using var response = await SendGetAsync(targetUri, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Get, targetUri);
+        using var response = await SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             var body = Snippet(await ReadBodyAsync(response.Content, cancellationToken));
@@ -516,28 +599,26 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         }
     }
 
-    private async Task<HttpResponseMessage> SendGetAsync(Uri targetUri, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await httpClient.GetAsync(targetUri, cancellationToken);
-        }
-        catch (Exception ex) when ((ex is HttpRequestException or TaskCanceledException) && !cancellationToken.IsCancellationRequested)
-        {
-            var statusCode = (ex as HttpRequestException)?.StatusCode;
-            throw new HttpRequestException($"Request to '{targetUri}' failed: {ex.Message}", ex, statusCode);
-        }
-    }
-
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         try
         {
-            return await httpClient.SendAsync(request, cancellationToken);
+            var response = await httpClient.SendAsync(request, cancellationToken);
+            if (response.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout)
+            {
+                _ = CheckConnectionAsync();
+            }
+
+            return response;
         }
         catch (Exception ex) when ((ex is HttpRequestException or TaskCanceledException) && !cancellationToken.IsCancellationRequested)
         {
             var statusCode = (ex as HttpRequestException)?.StatusCode;
+            if (statusCode is null && IsOnline)
+            {
+                _ = CheckConnectionAsync();
+            }
+
             throw new HttpRequestException($"Request to '{request.RequestUri}' failed: {ex.Message}", ex, statusCode);
         }
     }
@@ -626,7 +707,11 @@ internal sealed record StreamMessage(
     DateTimeOffset CreatedOn,
     string? Model,
     string? RepliedToMessageId,
-    [property: JsonPropertyName("_links")] MessageLinks Links);
+    [property: JsonPropertyName("_links")] MessageLinks Links)
+{
+    internal MessageResponse ToResponse() =>
+        new(MessageId, MessageNumber, EventType, Content, CreatedOn, Model, RepliedToMessageId, Links);
+}
 internal sealed record MessageLinks(ControllerLink Thread, ControllerLink Events);
 internal sealed record ThreadListResponse(
     [property: JsonPropertyName("_embedded")] ThreadListEmbedded Embedded,

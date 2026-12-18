@@ -12,6 +12,10 @@
     </button>
     <div class="sidebar" id="thread-sidebar" @onkeydown="HandleKeyDown"
          @ontouchstart="BeginSwipe" @ontouchend="EndSwipe" @ontouchcancel="CancelSwipe">
+        @if (!controller.IsOnline)
+        {
+            <div class="connection-status" role="status">Reconnecting…</div>
+        }
         <ThreadList @ref="threadList" DeleteRequested="RequestDeletion" ThreadSelected="SelectThread" SelectedThreadId="@selectedThread?.Id"
                     HasThreadsChanged="value => hasThreads = value"
                     SelectedThreadUpdated="thread => selectedThread = thread"
@@ -25,6 +29,10 @@
          @onpointerdown="BeginResizeAsync" @onpointermove="ResizeSidebar" @onkeydown="ResizeWithKeyboardAsync"></div>
 
     <main @ontouchstart="BeginSwipe" @ontouchend="EndSwipe" @ontouchcancel="CancelSwipe">
+        @if (!controller.IsOnline)
+        {
+            <div class="connection-status mobile-banner" role="status">Reconnecting…</div>
+        }
         <article class="content">
             @if (selectedThread is { } thread)
             {
@@ -36,11 +44,15 @@
             }
             else if (createThreadHref is { } href)
             {
-                <section class="new-chat" aria-labelledby="new-chat-heading">
-                    <NewChatIcon />
-                    <h1 id="new-chat-heading">New chat</h1>
-                    <p>Send a message to start a conversation.</p>
-                    <MessageComposer SubmitHref="href" MessageSent="ThreadCreated" />
+                <section class="new-chat" aria-label="New chat">
+                    <img class="new-chat-logo" src="robalo.svg" alt="Robalo" width="2064" height="465" />
+                    @if (!controller.IsOnline)
+                    {
+                        <ConnectionNotice>
+                            Feel free to draft your message. Hopefully, by the time you’re done, we’ll be back online!
+                        </ConnectionNotice>
+                    }
+                    <MessageComposer DraftKey="new-chat" SubmitHref="href" MessageSent="ThreadCreated" />
                     @if (hasThreads)
                     {
                         <button class="back-to-chat" type="button" @onclick="BackToChatAsync">
