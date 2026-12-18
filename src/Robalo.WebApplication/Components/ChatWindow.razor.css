@@ -344,6 +344,49 @@ h1 {
     max-width: 100%;
 }
 
+.chat-message ::deep .message-copy {
+    display: grid;
+    place-items: center;
+    margin: 0.15rem -0.5rem -0.5rem auto;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: #485d70;
+}
+
+.chat-message ::deep .message-copy:is(:hover, :focus-visible) {
+    background: rgb(32 105 136 / 10%);
+    color: #206988;
+}
+
+.chat-message ::deep .message-copy[aria-disabled="true"] {
+    color: #167451;
+}
+
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+    .chat-message ::deep .message-copy {
+        width: 1.875rem;
+        height: 1.875rem;
+    }
+
+    .chat-message:not(:hover, :focus-within) ::deep .message-copy:not([aria-disabled="true"]) {
+        opacity: 0;
+    }
+}
+
+.chat-message ::deep .message-copy-fallback {
+    margin-top: 0.75rem;
+    font-size: 0.875rem;
+}
+
+.chat-message ::deep .message-copy-fallback textarea {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.5rem;
+}
+
 .chat-break {
     display: flex;
     align-items: center;

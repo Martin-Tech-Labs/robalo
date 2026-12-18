@@ -1,0 +1,24 @@
+<button type="button" class="message-copy" aria-label="Copy message" title="Copy message"
+        @onclick="CopyAsync" aria-disabled="@(copied ? "true" : "false")">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        @if (copied)
+        {
+            <path d="m5 12 4 4L19 6" />
+        }
+        else
+        {
+            <rect x="8" y="8" width="13" height="13" rx="2.5" />
+            <path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2" />
+        }
+    </svg>
+</button>
+<span class="visually-hidden" role="status">@(copied ? "Message copied" : "")</span>
+@if (showOriginal)
+{
+    <div class="message-copy-fallback">
+        <p role="alert">Couldn’t copy automatically. Select and copy the original text below.</p>
+        <textarea readonly aria-label="Original message" rows="3" value="@Content"></textarea>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => showOriginal = false">Dismiss</button>
+    </div>
+}
