@@ -374,18 +374,17 @@ h1 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .chat-entry-live .chat-break {
-        animation: break-in 0.7s ease-out both;
+    .chat-entry-live .chat-break::before,
+    .chat-entry-live .chat-break::after {
+        animation: break-line-draw 1.4s 0.15s ease-in-out both;
     }
 
     .chat-entry-live .chat-break::before {
         transform-origin: right center;
-        animation: break-line-draw 1.6s cubic-bezier(0.25, 0.1, 0.25, 1) both;
     }
 
     .chat-entry-live .chat-break::after {
         transform-origin: left center;
-        animation: break-line-draw 1.6s cubic-bezier(0.25, 0.1, 0.25, 1) both;
     }
 
     .chat-entry-live .chat-break span {
@@ -397,27 +396,19 @@ h1 {
     }
 }
 
-@keyframes break-in {
-    from {
-        opacity: 0;
-        transform: translateY(0.25rem);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
 @keyframes break-line-draw {
-    from {
-        opacity: 0;
-        transform: scaleX(0);
+    0% {
+        border-color: #7c5cc4;
+        transform: scale(0, 2);
     }
 
-    to {
-        opacity: 1;
-        transform: scaleX(1);
+    65% {
+        border-color: #7c5cc4;
+        transform: scale(1, 2);
+    }
+
+    100% {
+        transform: scale(1);
     }
 }
 

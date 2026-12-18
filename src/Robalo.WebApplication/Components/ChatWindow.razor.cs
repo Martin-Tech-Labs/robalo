@@ -245,6 +245,7 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     private static ChatMessage[] OrderMessages(IEnumerable<ChatMessage> messages)
     {
         var ordered = new List<ChatMessage>();
+        var segmentStart = 0;
         CopiedGroup? group = null;
         foreach (var entry in messages.OrderBy(entry => entry.Message.MessageNumber))
         {
@@ -261,10 +262,17 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
             }
 
             group = null;
+            if (entry.Message.EventType == "BreakMessageAdded")
+            {
+                ordered.Add(entry);
+                segmentStart = ordered.Count;
+                continue;
+            }
+
             if (entry.Message.EventType == "AssistantMessageAdded" &&
                 entry.Message.RepliedToMessageId is { } targetId)
             {
-                var targetIndex = ordered.FindIndex(existing =>
+                var targetIndex = ordered.FindIndex(segmentStart, existing =>
                     existing.Message.EventType == "UserMessageAdded" && existing.Message.MessageId == targetId);
                 if (targetIndex >= 0)
                 {
