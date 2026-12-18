@@ -65,44 +65,61 @@
                     const element = document.getElementById(elementId);
                     return element !== null && getComputedStyle(element).display !== "none";
                 },
-                getScrollState(element) {
-                    if (!element) {
-                        return { canScrollUp: false, canScrollDown: false };
-                    }
-
-                    const tolerance = 1;
-                    const maxScrollTop = element.scrollHeight - element.clientHeight;
-                    return {
-                        canScrollUp: element.scrollTop > tolerance,
-                        canScrollDown: element.scrollTop < maxScrollTop - tolerance,
-                    };
-                },
                 scrollByViewport(element, direction) {
                     if (!element) {
                         return;
                     }
 
                     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                    if (direction > 0 && element.closest(".bottom-up")) {
+                        // The newest message is at offset zero in the reversed chat viewport.
+                        element.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+                        return;
+                    }
+
                     element.scrollBy({
                         top: direction * element.clientHeight * 0.8,
                         behavior: reduceMotion ? "auto" : "smooth",
                     });
                 },
-                observeScroll(element, dotNetRef) {
+                observeScroll(element, dotNetRef, startAtBottom, loadAtTop) {
                     if (!element) {
                         return;
                     }
 
                     window.robaloUi.unobserveScroll(element);
+                    let canScrollUp = false;
+                    let canScrollDown = false;
+                    let nearTop = false;
+                    let previousRange = 0;
                     const notify = () => {
-                        dotNetRef.invokeMethodAsync("RefreshScrollStateAsync").catch(() => {});
+                        const range = element.scrollHeight - element.clientHeight;
+                        // In a reversed column, scrollTop is zero at the bottom and negative above it.
+                        const offset = element.scrollTop + (startAtBottom ? range : 0);
+                        if (loadAtTop) {
+                            const withinThreshold = element.clientHeight > 0 && offset <= 120;
+                            // Recheck after a page loads if the content still barely fills the viewport.
+                            if (withinThreshold && (!nearTop || range !== previousRange || range === 0)) {
+                                dotNetRef.invokeMethodAsync("ReachedTopAsync").catch(() => {});
+                            }
+                            nearTop = withinThreshold;
+                            previousRange = range;
+                        }
+                        const up = range > 1 && offset > 1;
+                        const down = range > 1 && offset < range - 1;
+                        if (up !== canScrollUp || down !== canScrollDown) {
+                            canScrollUp = up;
+                            canScrollDown = down;
+                            dotNetRef.invokeMethodAsync("RefreshScrollStateAsync", up, down).catch(() => {});
+                        }
                     };
                     const observer = new ResizeObserver(notify);
                     observer.observe(element);
-                    window.addEventListener("resize", notify);
+                    observer.observe(element.firstElementChild);
+                    element.addEventListener("scroll", notify);
                     element.__robaloScrollCleanup = () => {
                         observer.disconnect();
-                        window.removeEventListener("resize", notify);
+                        element.removeEventListener("scroll", notify);
                     };
                 },
                 unobserveScroll(element) {

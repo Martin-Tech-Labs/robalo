@@ -18,6 +18,7 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     private IDisposable? threadSubscription;
     private ChatMessage[]? messages;
     private Uri? previousMessagesHref;
+    private string? expandedThreadId;
     private string? loadError;
     private string? olderLoadError;
     private bool isLoadingOlder;
@@ -79,15 +80,20 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
         }
     }
 
+    private Task RetryOlderMessagesAsync()
+    {
+        olderLoadError = null;
+        return LoadOlderMessagesAsync();
+    }
+
     private async Task LoadOlderMessagesAsync()
     {
-        if (disposed || isLoadingOlder || previousMessagesHref is not { } pageHref)
+        if (disposed || isLoadingOlder || olderLoadError is not null || previousMessagesHref is not { } pageHref)
         {
             return;
         }
 
         isLoadingOlder = true;
-        olderLoadError = null;
         var cancellationToken = lifetime.Token;
         try
         {

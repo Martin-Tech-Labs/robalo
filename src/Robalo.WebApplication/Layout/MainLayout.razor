@@ -13,6 +13,7 @@
     <div class="sidebar" id="thread-sidebar" @onkeydown="HandleKeyDown"
          @ontouchstart="BeginSwipe" @ontouchend="EndSwipe" @ontouchcancel="CancelSwipe">
         <ThreadList ThreadSelected="SelectThread" SelectedThreadId="@selectedThread?.Id"
+                    SelectedThreadUpdated="thread => selectedThread = thread"
                     NewThreadRequested="StartNewThread" PendingThreadId="@pendingThreadId" />
     </div>
 
@@ -30,11 +31,11 @@
             }
             else if (pendingThreadId is not null)
             {
-                <p role="status">Opening thread…</p>
+                <p role="status">Opening chat…</p>
             }
             else if (createThreadHref is { } href)
             {
-                <h1>New thread</h1>
+                <h1>New chat</h1>
                 <MessageComposer SubmitHref="href" MessageSent="ThreadCreated" />
             }
             else

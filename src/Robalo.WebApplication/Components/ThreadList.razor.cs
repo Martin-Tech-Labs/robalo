@@ -5,28 +5,24 @@ namespace Robalo.WebApplication.Components;
 
 public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntime, ILogger<ThreadList> logger) : IAsyncDisposable
 {
-    private const uint ThreadColorCount = 8;
     private readonly CancellationTokenSource lifetime = new();
     private readonly Dictionary<string, DateTimeOffset> pendingThreads = new();
     private readonly HashSet<string> liveThreadIds = new();
     private ThreadListItem[]? threads;
     private Uri? createThreadHref;
     private string? expandedThreadId;
-    private string? dismissedThreadId;
     private string? loadError;
     private bool initialLoadCompleted;
     private bool startupSplashHidden;
-    private ElementReference scrollContainer;
-    private DotNetObjectReference<ThreadList>? scrollWatcher;
-    private bool scrollWatcherAttached;
-    private bool canScrollUp;
-    private bool canScrollDown;
 
     [Parameter]
     public EventCallback<ThreadListItem> ThreadSelected { get; set; }
 
     [Parameter]
     public string? SelectedThreadId { get; set; }
+
+    [Parameter]
+    public EventCallback<ThreadListItem> SelectedThreadUpdated { get; set; }
 
     [Parameter]
     public EventCallback<Uri> NewThreadRequested { get; set; }
@@ -65,71 +61,6 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
                 // The splash screen is non-critical; keep the app usable if it cannot be hidden.
             }
         }
-
-        if (!scrollWatcherAttached)
-        {
-            scrollWatcherAttached = true;
-            scrollWatcher = DotNetObjectReference.Create(this);
-
-            try
-            {
-                await jsRuntime.InvokeVoidAsync("robaloUi.observeScroll", scrollContainer, scrollWatcher);
-            }
-            catch (JSException)
-            {
-                // Scroll hints are non-critical; leave them hidden if observation fails.
-            }
-        }
-
-        if (await UpdateScrollStateAsync())
-        {
-            StateHasChanged();
-        }
-    }
-
-    [JSInvokable]
-    public async Task RefreshScrollStateAsync()
-    {
-        if (await UpdateScrollStateAsync())
-        {
-            StateHasChanged();
-        }
-    }
-
-    private Task HandleScrollAsync() => UpdateScrollStateAsync();
-
-    private async Task<bool> UpdateScrollStateAsync()
-    {
-        ScrollState state;
-        try
-        {
-            state = await jsRuntime.InvokeAsync<ScrollState>("robaloUi.getScrollState", scrollContainer);
-        }
-        catch (JSException)
-        {
-            return false;
-        }
-
-        if (state.CanScrollUp == canScrollUp && state.CanScrollDown == canScrollDown)
-        {
-            return false;
-        }
-
-        canScrollUp = state.CanScrollUp;
-        canScrollDown = state.CanScrollDown;
-        return true;
-    }
-
-    private async Task ScrollThreadsAsync(int direction)
-    {
-        try
-        {
-            await jsRuntime.InvokeVoidAsync("robaloUi.scrollByViewport", scrollContainer, direction);
-        }
-        catch (JSException)
-        {
-            // Ignore failed scroll requests.
-        }
     }
 
     public async ValueTask DisposeAsync()
@@ -137,19 +68,6 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
         controller.MessageReceived -= OnMessageReceived;
         await lifetime.CancelAsync();
 
-        if (scrollWatcherAttached)
-        {
-            try
-            {
-                await jsRuntime.InvokeVoidAsync("robaloUi.unobserveScroll", scrollContainer);
-            }
-            catch (Exception exception) when (exception is JSException or ObjectDisposedException)
-            {
-                // The page may already be unloading.
-            }
-        }
-
-        scrollWatcher?.Dispose();
         lifetime.Dispose();
     }
 
@@ -193,7 +111,7 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
 
     private async Task UpdateThreadFromMessageAsync(StreamMessage message)
     {
-        if (lifetime.IsCancellationRequested || UpdateThreadActivityIfListed(message.ThreadId, message.CreatedOn))
+        if (lifetime.IsCancellationRequested || await UpdateThreadActivityIfListedAsync(message.ThreadId, message.CreatedOn))
         {
             return;
         }
@@ -223,7 +141,7 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
                 thread = thread with { ModifiedOn = lastActivity };
             }
 
-            if (!UpdateThreadActivityIfListed(thread.Id, thread.ModifiedOn))
+            if (!await UpdateThreadActivityIfListedAsync(thread.Id, thread.ModifiedOn))
             {
                 if (initialLoadCompleted)
                 {
@@ -252,7 +170,7 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
         }
     }
 
-    private bool UpdateThreadActivityIfListed(string threadId, DateTimeOffset lastActivity)
+    private async Task<bool> UpdateThreadActivityIfListedAsync(string threadId, DateTimeOffset lastActivity)
     {
         if (threads is not { } currentThreads)
         {
@@ -270,88 +188,12 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
         {
             currentThreads[index] = thread with { ModifiedOn = lastActivity };
             StateHasChanged();
+            if (threadId == SelectedThreadId)
+            {
+                await SelectedThreadUpdated.InvokeAsync(currentThreads[index]);
+            }
         }
 
         return true;
     }
-
-    private async Task ToggleDetailsAsync(string threadId)
-    {
-        bool isVisible;
-        try
-        {
-            isVisible = await jsRuntime.InvokeAsync<bool>(
-                "robaloUi.isVisible",
-                $"thread-details-{threadId}");
-        }
-        catch (JSException)
-        {
-            isVisible = expandedThreadId == threadId;
-        }
-
-        if (isVisible)
-        {
-            if (expandedThreadId == threadId)
-            {
-                expandedThreadId = null;
-            }
-
-            dismissedThreadId = threadId;
-        }
-        else
-        {
-            dismissedThreadId = null;
-            expandedThreadId = threadId;
-        }
-    }
-
-    private void DismissDetails(string threadId)
-    {
-        if (expandedThreadId == threadId)
-        {
-            expandedThreadId = null;
-        }
-
-        dismissedThreadId = threadId;
-    }
-
-    private void OnThreadMouseEnter(string threadId)
-    {
-        if (expandedThreadId is not null && expandedThreadId != threadId)
-        {
-            expandedThreadId = null;
-        }
-
-        dismissedThreadId = null;
-    }
-
-    private void ClearDismissedOnLeave(string threadId)
-    {
-        if (dismissedThreadId == threadId)
-        {
-            dismissedThreadId = null;
-        }
-    }
-
-    private static (char Letter, uint ColorIndex) GetThreadBadge(string threadId)
-    {
-        uint hash = 0;
-        foreach (var character in threadId)
-        {
-            hash = unchecked(hash * 31 + character);
-        }
-
-        const int alphabetLength = 26;
-        // Use the higher bits for the letter so a palette change leaves it stable.
-        var letterIndex = (int)((hash >> 8) % alphabetLength);
-        return ((char)('A' + letterIndex), hash % ThreadColorCount);
-    }
-
-    private static bool IsRelativeTimestamp(DateTimeOffset date) =>
-        TimestampFormatter.IsRelative(date, DateTimeOffset.UtcNow);
-
-    private static string FormatTimestamp(DateTimeOffset date) =>
-        TimestampFormatter.Format(date, DateTimeOffset.UtcNow);
-
-    private sealed record ScrollState(bool CanScrollUp, bool CanScrollDown);
 }

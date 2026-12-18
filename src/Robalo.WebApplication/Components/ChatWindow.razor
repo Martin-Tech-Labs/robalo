@@ -1,5 +1,9 @@
 <section class="chat" aria-labelledby="chat-heading">
-    <h1 id="chat-heading">@Thread.Title</h1>
+    <header class="chat-heading">
+        <ThreadDetails Thread="Thread" Floating="true" @bind-ExpandedThreadId="expandedThreadId">
+            <h1 id="chat-heading">@Thread.Title</h1>
+        </ThreadDetails>
+    </header>
 
     @if (loadError is not null)
     {
@@ -19,26 +23,25 @@
     }
     else
     {
-        <div class="chat-history" tabindex="0" role="region" aria-label="Messages">
+        <ScrollPane Label="messages" StartAtBottom="true" OnNearTop="LoadOlderMessagesAsync">
             <div class="chat-history-content">
-                @if (previousMessagesHref is not null || olderLoadError is not null)
+                @if (olderLoadError is not null)
                 {
-                    <div class="chat-load-older">
-                        @if (olderLoadError is not null)
-                        {
-                            <p class="chat-load-older-error" role="alert">@olderLoadError</p>
-                        }
-                        @if (previousMessagesHref is not null)
-                        {
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-primary chat-load-older-button"
-                                    disabled="@isLoadingOlder"
-                                    @onclick="LoadOlderMessagesAsync">
-                                <span aria-hidden="true">↑</span>
-                                @(isLoadingOlder ? "Loading older messages…" : "Load older messages")
-                            </button>
-                        }
+                    <div class="chat-load-older-error" role="alert">
+                        @olderLoadError
+                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="RetryOlderMessagesAsync">Retry</button>
                     </div>
+                }
+                else if (isLoadingOlder)
+                {
+                    <div class="chat-history-status" role="status">
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        Loading older messages…
+                    </div>
+                }
+                else if (previousMessagesHref is null)
+                {
+                    <div class="chat-history-status chat-beginning">Beginning of conversation</div>
                 }
                 <ol class="chat-messages">
                     @foreach (var entry in messages)
@@ -91,7 +94,7 @@
                     }
                 </ol>
             </div>
-        </div>
+        </ScrollPane>
     }
 
     @if (IsCompacting)

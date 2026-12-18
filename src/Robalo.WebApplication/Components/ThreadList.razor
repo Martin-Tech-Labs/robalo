@@ -1,123 +1,47 @@
 <section class="threads" aria-labelledby="thread-list-heading">
     <div class="threads-heading">
-        <h2 id="thread-list-heading">Threads</h2>
+        <h2 id="thread-list-heading">Chats</h2>
         @if (createThreadHref is { } href)
         {
             <button type="button" class="new-thread" @onclick="() => NewThreadRequested.InvokeAsync(href)">
                 <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
                     <path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
                 </svg>
-                New thread
+                New chat
             </button>
         }
     </div>
-    <div class="thread-scroll-wrap"
-         data-can-scroll-up="@(canScrollUp ? "true" : "false")"
-         data-can-scroll-down="@(canScrollDown ? "true" : "false")">
-        <div class="thread-scroll" @ref="scrollContainer" @onscroll="HandleScrollAsync">
-            @if (loadError is not null)
-            {
-                <div class="thread-status thread-error" role="alert">
-                    <p class="thread-error-title">Couldn’t load threads.</p>
-                    <p class="thread-error-detail">@loadError</p>
-                    <button type="button" class="btn btn-sm btn-outline-light" @onclick="LoadThreadsAsync">Retry</button>
-                </div>
-            }
-            else if (!initialLoadCompleted || threads is null)
-            {
-                <p class="thread-status" role="status">Loading threads…</p>
-            }
-            else if (threads.Length == 0)
-            {
-                <p class="thread-status">No threads yet.</p>
-            }
-            else
-            {
-                <ul>
-                    @foreach (var thread in threads)
-                    {
-                        var badge = GetThreadBadge(thread.Id);
-                        <li @key="thread.Id" class="thread-item @(liveThreadIds.Contains(thread.Id) ? "thread-item--new" : null)"
-                            data-expanded="@(expandedThreadId == thread.Id ? "true" : "false")"
-                            data-dismissed="@(dismissedThreadId == thread.Id ? "true" : "false")"
-                            @onmouseenter="() => OnThreadMouseEnter(thread.Id)"
-                            @onmouseleave="() => ClearDismissedOnLeave(thread.Id)">
-                            <div class="thread-header">
-                                <button type="button" class="thread-badge thread-info"
-                                        data-color="@badge.ColorIndex"
-                                        aria-label="@($"Show details for {thread.Title}")"
-                                        aria-controls="@($"thread-details-{thread.Id}")"
-                                        aria-expanded="@(expandedThreadId == thread.Id ? "true" : "false")"
-                                        @onclick="() => ToggleDetailsAsync(thread.Id)">@badge.Letter</button>
-                                <button type="button" class="thread-title"
-                                        aria-current="@(SelectedThreadId == thread.Id ? "true" : null)"
-                                        @onclick="() => ThreadSelected.InvokeAsync(thread)">@thread.Title</button>
-                            </div>
-                            <div class="thread-details" id="@($"thread-details-{thread.Id}")">
-                                <div class="thread-details-header">
-                                    <span class="thread-badge" data-color="@badge.ColorIndex" aria-hidden="true">@badge.Letter</span>
-                                    <h3>@thread.Title</h3>
-                                    <button type="button" class="thread-close"
-                                            aria-label="@($"Close details for {thread.Title}")"
-                                            @onclick="() => DismissDetails(thread.Id)">
-                                        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                                            <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8"
-                                                  stroke-linecap="round" />
-                                        </svg>
-                                    </button>
-                                </div>
-                                <dl>
-                                    <div>
-                                        <dt>Last Activity</dt>
-                                        <dd>
-                                            @if (IsRelativeTimestamp(thread.ModifiedOn))
-                                            {
-                                                <RelativeTimestamp Value="@thread.ModifiedOn" />
-                                            }
-                                            else
-                                            {
-                                                @FormatTimestamp(thread.ModifiedOn)
-                                            }
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt>Created</dt>
-                                        <dd>
-                                            @if (IsRelativeTimestamp(thread.CreatedOn))
-                                            {
-                                                <RelativeTimestamp Value="@thread.CreatedOn" />
-                                            }
-                                            else
-                                            {
-                                                @FormatTimestamp(thread.CreatedOn)
-                                            }
-                                        </dd>
-                                    </div>
-                                    <div><dt>Identifier</dt><dd class="thread-id">@thread.Id</dd></div>
-                                </dl>
-                            </div>
-                        </li>
-                    }
-                </ul>
-            }
-        </div>
-        <button type="button" class="scroll-hint scroll-hint-up"
-                aria-label="More threads above"
-                hidden="@(!canScrollUp)"
-                @onclick="() => ScrollThreadsAsync(-1)">
-            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                <path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8"
-                      stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-        </button>
-        <button type="button" class="scroll-hint scroll-hint-down"
-                aria-label="More threads below"
-                hidden="@(!canScrollDown)"
-                @onclick="() => ScrollThreadsAsync(1)">
-            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                <path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"
-                      stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-        </button>
-    </div>
+    <ScrollPane Label="threads">
+        @if (loadError is not null)
+        {
+            <div class="thread-status thread-error" role="alert">
+                <p class="thread-error-title">Couldn’t load threads.</p>
+                <p class="thread-error-detail">@loadError</p>
+                <button type="button" class="btn btn-sm btn-outline-light" @onclick="LoadThreadsAsync">Retry</button>
+            </div>
+        }
+        else if (!initialLoadCompleted || threads is null)
+        {
+            <p class="thread-status" role="status">Loading threads…</p>
+        }
+        else if (threads.Length == 0)
+        {
+            <p class="thread-status">No threads yet.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var thread in threads)
+                {
+                    <li @key="thread.Id" class="@(liveThreadIds.Contains(thread.Id) ? "thread-item--new" : null)">
+                        <ThreadDetails Thread="thread" @bind-ExpandedThreadId="expandedThreadId">
+                            <button type="button" class="thread-title"
+                                    aria-current="@(SelectedThreadId == thread.Id ? "true" : null)"
+                                    @onclick="() => ThreadSelected.InvokeAsync(thread)">@thread.Title</button>
+                        </ThreadDetails>
+                    </li>
+                }
+            </ul>
+        }
+    </ScrollPane>
 </section>

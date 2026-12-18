@@ -1,0 +1,59 @@
+<div class="thread-item @(Floating ? "floating" : null)"
+     data-expanded="@(IsExpanded ? "true" : "false")"
+     data-hover-enabled="@(hoverEnabled ? "true" : "false")"
+     @onmouseleave="() => hoverEnabled = false">
+    <div class="thread-header">
+        <button type="button" class="thread-info"
+                aria-label="@($"Show details for {Thread.Title}")"
+                aria-controls="@detailsId"
+                aria-expanded="@(IsExpanded ? "true" : "false")"
+                @onmouseenter="OnBadgeMouseEnterAsync"
+                @onclick="ToggleAsync">
+            <ThreadBadge ThreadId="@Thread.Id" />
+        </button>
+        @ChildContent
+    </div>
+    <div class="thread-details" id="@detailsId">
+        <div class="thread-details-header">
+            <ThreadBadge ThreadId="@Thread.Id" />
+            <h3>@Thread.Title</h3>
+            <button type="button" class="thread-close"
+                    aria-label="@($"Close details for {Thread.Title}")"
+                    @onclick="DismissAsync">
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                    <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8"
+                          stroke-linecap="round" />
+                </svg>
+            </button>
+        </div>
+        <dl>
+            <div>
+                <dt>Last Activity</dt>
+                <dd>
+                    @if (IsRelativeTimestamp(Thread.ModifiedOn))
+                    {
+                        <RelativeTimestamp Value="@Thread.ModifiedOn" />
+                    }
+                    else
+                    {
+                        @FormatTimestamp(Thread.ModifiedOn)
+                    }
+                </dd>
+            </div>
+            <div>
+                <dt>Created</dt>
+                <dd>
+                    @if (IsRelativeTimestamp(Thread.CreatedOn))
+                    {
+                        <RelativeTimestamp Value="@Thread.CreatedOn" />
+                    }
+                    else
+                    {
+                        @FormatTimestamp(Thread.CreatedOn)
+                    }
+                </dd>
+            </div>
+            <div><dt>Identifier</dt><dd class="thread-id">@Thread.Id</dd></div>
+        </dl>
+    </div>
+</div>
