@@ -12,68 +12,156 @@ namespace Robalo.WebApplication;
 public sealed class ControllerClient(HttpClient httpClient, ControllerOptions options, ILogger<ControllerClient> logger) : IAsyncDisposable
 {
     private readonly CancellationTokenSource subscriptionCancellation = new();
-    private readonly Dictionary<string, string?> pendingReplyTargets = new();
-    private readonly HashSet<string> compactingThreads = new();
+    private readonly Dictionary<string, ThreadActivity> activities = new();
     private Task? subscription;
 
     internal event Action<StreamMessage>? MessageReceived;
 
     internal event Action? ActivityChanged;
 
-    internal bool IsTyping(string threadId) => pendingReplyTargets.ContainsKey(threadId);
+    internal bool IsTyping(string threadId) => activities.GetValueOrDefault(threadId)?.Current == Activity.Answering;
 
-    internal bool IsCompacting(string threadId) => compactingThreads.Contains(threadId);
+    internal bool IsCompacting(string threadId) => activities.GetValueOrDefault(threadId)?.Current == Activity.Compacting;
 
     internal void StartMessageSubscription() => subscription ??= Task.WhenAll(
         ReceiveEventsAsync(links => links.Events, ControllerJsonContext.Default.StreamMessage, NotifyMessageReceived, subscriptionCancellation.Token),
         ReceiveEventsAsync(links => links.OperationalEvents, ControllerJsonContext.Default.OperationalEvent, OnOperationalEvent, subscriptionCancellation.Token));
 
+    private enum Activity { None, Answering, Compacting }
+
+    private sealed class ThreadActivity
+    {
+        private readonly Dictionary<string, long> userMessageNumbers = new();
+        private readonly List<string> unmatchedReplies = new();
+        private string? answerTarget;
+        // A negative balance means breaks arrived before their starts on the other stream.
+        private int compactionBalance;
+
+        public Activity Current { get; private set; }
+
+        public void StartAnswer(string target)
+        {
+            answerTarget = target;
+            Current = Activity.Answering;
+            CheckReply();
+        }
+
+        public void FailAnswer(string target)
+        {
+            if (answerTarget == target)
+            {
+                answerTarget = null;
+                Current = Activity.None;
+            }
+        }
+
+        public void StartCompaction()
+        {
+            answerTarget = null;
+            Current = ++compactionBalance > 0 ? Activity.Compacting : Activity.None;
+        }
+
+        public void FinishCompaction()
+        {
+            compactionBalance--;
+            if (compactionBalance == 0 && Current == Activity.Compacting)
+            {
+                Current = Activity.None;
+            }
+        }
+
+        public void ObserveUserMessage(string id, long number)
+        {
+            userMessageNumbers[id] = number;
+            CheckReply();
+        }
+
+        public void ObserveReply(string target)
+        {
+            unmatchedReplies.Add(target);
+            CheckReply();
+        }
+
+        private void CheckReply()
+        {
+            if (answerTarget is null || unmatchedReplies.Count == 0)
+            {
+                return;
+            }
+
+            // Compare the two user messages, never the number of the assistant reply.
+            var match = unmatchedReplies.IndexOf(answerTarget);
+            if (match < 0 && userMessageNumbers.TryGetValue(answerTarget, out var pending))
+            {
+                unmatchedReplies.RemoveAll(id => userMessageNumbers.TryGetValue(id, out var number) && number < pending);
+                match = unmatchedReplies.FindIndex(id => userMessageNumbers.TryGetValue(id, out var number) && number >= pending);
+            }
+
+            if (match < 0)
+            {
+                return;
+            }
+
+            // Replies are ordered within the message stream. Keep later replies for later starts.
+            unmatchedReplies.RemoveRange(0, match + 1);
+            if (userMessageNumbers.TryGetValue(answerTarget, out var through))
+            {
+                foreach (var entry in userMessageNumbers)
+                {
+                    if (entry.Value <= through)
+                    {
+                        userMessageNumbers.Remove(entry.Key);
+                    }
+                }
+            }
+
+            answerTarget = null;
+            Current = Activity.None;
+        }
+    }
+
+    private ThreadActivity GetActivity(string threadId)
+    {
+        if (!activities.TryGetValue(threadId, out var activity))
+        {
+            activity = new ThreadActivity();
+            activities.Add(threadId, activity);
+        }
+
+        return activity;
+    }
+
     private void OnOperationalEvent(OperationalEvent item)
     {
-        if (item.EventType == "AnswerStarted")
+        var activity = GetActivity(item.Event.ThreadId);
+        var previous = activity.Current;
+        switch (item.EventType)
         {
-            var activityChanged = compactingThreads.Remove(item.Event.ThreadId);
-            var wasTyping = pendingReplyTargets.ContainsKey(item.Event.ThreadId);
-            pendingReplyTargets[item.Event.ThreadId] = item.Event.RepliedToMessageId;
-            activityChanged |= !wasTyping;
+            case "AnswerStarted" when item.Event.RepliedToMessageId is { } target:
+                activity.StartAnswer(target);
+                break;
+            case "AnswerFailed" when item.Event.RepliedToMessageId is { } failedTarget:
+                activity.FailAnswer(failedTarget);
+                break;
+            case "CompactionStarted":
+                activity.StartCompaction();
+                break;
+            case "CompactionFailed":
+                activity.FinishCompaction();
+                break;
+        }
 
-            if (activityChanged)
-            {
-                ActivityChanged?.Invoke();
-            }
-        }
-        else if (item.EventType == "AnswerFailed")
+        if (previous != activity.Current)
         {
-            StopTyping(item.Event.ThreadId, item.Event.RepliedToMessageId);
-        }
-        else if (item.EventType == "CompactionStarted")
-        {
-            if (compactingThreads.Add(item.Event.ThreadId))
-            {
-                ActivityChanged?.Invoke();
-            }
-        }
-        else if (item.EventType is "CompactionCompleted" or "CompactionFailed")
-        {
-            StopCompacting(item.Event.ThreadId);
+            ActivityChanged?.Invoke();
         }
     }
 
-    private void StopTyping(string threadId, string? repliedToMessageId)
+    private void ResetActivity()
     {
-        if (!pendingReplyTargets.TryGetValue(threadId, out var pendingRepliedToMessageId) ||
-            pendingRepliedToMessageId != repliedToMessageId)
-        {
-            return;
-        }
-
-        pendingReplyTargets.Remove(threadId);
-        ActivityChanged?.Invoke();
-    }
-
-    private void StopCompacting(string threadId)
-    {
-        if (compactingThreads.Remove(threadId))
+        var changed = activities.Values.Any(activity => activity.Current != Activity.None);
+        activities.Clear();
+        if (changed)
         {
             ActivityChanged?.Invoke();
         }
@@ -128,14 +216,7 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
             }
             finally
             {
-                var changed = pendingReplyTargets.Count > 0 || compactingThreads.Count > 0;
-                pendingReplyTargets.Clear();
-                compactingThreads.Clear();
-
-                if (changed)
-                {
-                    ActivityChanged?.Invoke();
-                }
+                ResetActivity();
             }
 
             try
@@ -230,13 +311,25 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
 
     private void NotifyMessageReceived(StreamMessage message)
     {
-        if (message.EventType == "AssistantMessageAdded")
+        var activity = GetActivity(message.ThreadId);
+        var previous = activity.Current;
+        switch (message.EventType)
         {
-            StopTyping(message.ThreadId, message.RepliedToMessageId);
+            case "UserMessageAdded":
+            case "UserMessageCopied":
+                activity.ObserveUserMessage(message.MessageId, message.MessageNumber);
+                break;
+            case "AssistantMessageAdded" when message.RepliedToMessageId is { } target:
+                activity.ObserveReply(target);
+                break;
+            case "BreakMessageAdded":
+                activity.FinishCompaction();
+                break;
         }
-        else if (message.EventType == "BreakMessageAdded")
+
+        if (previous != activity.Current)
         {
-            StopCompacting(message.ThreadId);
+            ActivityChanged?.Invoke();
         }
 
         if (MessageReceived is not { } subscribers)
@@ -337,6 +430,21 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
         if (page.Embedded.Messages.Length == 0)
         {
             return null;
+        }
+
+        var activity = GetActivity(thread.ThreadId);
+        var previous = activity.Current;
+        foreach (var message in page.Embedded.Messages)
+        {
+            if (message.EventType is "UserMessageAdded" or "UserMessageCopied")
+            {
+                activity.ObserveUserMessage(message.MessageId, message.MessageNumber);
+            }
+        }
+
+        if (previous != activity.Current)
+        {
+            ActivityChanged?.Invoke();
         }
 
         if (!string.IsNullOrWhiteSpace(thread.Title))
