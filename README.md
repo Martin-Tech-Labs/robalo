@@ -1,34 +1,16 @@
-# 🐟 Robalo
-.NET-powered secure AI Agent
+<h1><img src="src/Robalo.WebApplication/wwwroot/robalo.svg" alt="Robalo" width="260"></h1>
 
-## Unit tests
+Robalo is a .NET-powered AI agent with a browser-based chat app. You can keep sending messages while the AI replies or makes room for more context in a long conversation.
 
-Run the Common, Domain, and Controller unit suites from the repository root.
+![Robalo chat showing a reply, the animated conversation break, and an expanded summary above the copied messages](docs/robalo-demo.gif)
 
-```sh
-dotnet test --project test/Robalo.Common.UnitTests/Robalo.Common.UnitTests.csproj
-dotnet test --project test/Robalo.Domain.UnitTests/Robalo.Domain.UnitTests.csproj
-dotnet test --project test/Robalo.Controller.UnitTests/Robalo.Controller.UnitTests.csproj
-```
+*Demo with fictional messages and simulated compaction events.* [View the full-size screenshot](docs/robalo-screenshot.png)
 
-## Web App acceptance test
+## How Robalo handles long conversations
 
-Run the browser smoke test from the repository root against the Compose stack.
-
-```sh
-docker compose up -d --build --wait --wait-timeout 30
-npm ci
-npm test -- @webapp
-```
-
-If the Controller is already running locally, start only the browser service with
-`docker compose up -d --wait playwright`. The test uses service discovery to open
-the app, creates two chats and removes them afterwards. A failed browser test
-saves a screenshot to `TestResults/webapp-failure.png`.
-
-Keep the Playwright versions in `package.json` and `compose.yaml` aligned.
-Chromium runs in Docker and reaches the host's localhost through Playwright.
-The acceptance workflow rejects Mocha's `.only` in CI.
+- **Keep chatting.** Send a follow-up or switch chats while a reply is in progress.
+- **See what changed.** A break marks where Robalo compacted the conversation. Open **Summary** to read the condensed history or **Copied messages** to see which messages carried over verbatim.
+- **Read the original conversation.** Scroll above the break to revisit earlier messages.
 
 ## Architecture
 
@@ -147,3 +129,32 @@ Even if the LLM is busy, the user must always have the opportunity to inquire ab
 ### Guardrails
 
 The AI Agent will aim for having most guardrails implemented as hard guardrails in code, not as soft guardrails submitted to the LLM. Especially when it comes to routing of chat messages, in case of parallel threads or groups, it should not be the LLM to decide where to forward the messages, but the Controller. In fact, OpenClaw used (as of March 2026) to have soft guardrails sent as a prompt to the LLM to ensure correct message routing.
+
+## Unit tests
+
+Run the Common, Domain, and Controller unit suites from the repository root.
+
+```sh
+dotnet test --project test/Robalo.Common.UnitTests/Robalo.Common.UnitTests.csproj
+dotnet test --project test/Robalo.Domain.UnitTests/Robalo.Domain.UnitTests.csproj
+dotnet test --project test/Robalo.Controller.UnitTests/Robalo.Controller.UnitTests.csproj
+```
+
+## Web App acceptance test
+
+Run the browser smoke test from the repository root against the Compose stack.
+
+```sh
+docker compose up -d --build --wait --wait-timeout 30
+npm ci
+npm test -- @webapp
+```
+
+If the Controller is already running locally, start only the browser service with
+`docker compose up -d --wait playwright`. The test uses service discovery to open
+the app, creates two chats and removes them afterwards. A failed browser test
+saves a screenshot to `TestResults/webapp-failure.png`.
+
+Keep the Playwright versions in `package.json` and `compose.yaml` aligned.
+Chromium runs in Docker and reaches the host's localhost through Playwright.
+The acceptance workflow rejects Mocha's `.only` in CI.
