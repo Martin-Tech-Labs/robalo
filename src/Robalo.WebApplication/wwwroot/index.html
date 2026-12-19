@@ -27,7 +27,7 @@
     </div>
     <div id="startup-status" class="container py-5" hidden>
         <div role="status">
-            <h1 id="startup-message" class="h4"></h1>
+            <h1 id="startup-message" class="h4">Loading Robalo…</h1>
             <p id="startup-detail" class="text-break"></p>
         </div>
         <p id="startup-resources" class="text-break" hidden></p>
@@ -252,7 +252,7 @@
                 }
 
                 if (runtimeUrl && runtimeProbe.hidden && performance.getEntriesByName(runtimeUrl, "resource").length > 0) {
-                    runtimeProbe.hidden = false; navigator.userAgent
+                    runtimeProbe.hidden = false;
                     runtimeProbe.textContent = `${navigator.userAgent} is still waiting for the dotnet.js import.`;
                     import(runtimeUrl).then(
                         () => {
