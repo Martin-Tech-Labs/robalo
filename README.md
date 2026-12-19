@@ -11,6 +11,25 @@ dotnet test --project test/Robalo.Domain.UnitTests/Robalo.Domain.UnitTests.cspro
 dotnet test --project test/Robalo.Controller.UnitTests/Robalo.Controller.UnitTests.csproj
 ```
 
+## Web App acceptance test
+
+Run the browser smoke test from the repository root against the Compose stack.
+
+```sh
+docker compose up -d --build --wait --wait-timeout 30
+npm ci
+npm test -- @webapp
+```
+
+If the Controller is already running locally, start only the browser service with
+`docker compose up -d --wait playwright`. The test uses service discovery to open
+the app, creates two chats and removes them afterwards. A failed browser test
+saves a screenshot to `TestResults/webapp-failure.png`.
+
+Keep the Playwright versions in `package.json` and `compose.yaml` aligned.
+Chromium runs in Docker and reaches the host's localhost through Playwright.
+The acceptance workflow rejects Mocha's `.only` in CI.
+
 ## Architecture
 
 The architecture includes two main services: *Controller* and **Worker*.
