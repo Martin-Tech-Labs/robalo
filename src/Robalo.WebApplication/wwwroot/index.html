@@ -96,7 +96,22 @@
                     let canScrollDown = false;
                     let previousScrollTop = element.scrollTop;
                     let fillingViewport = loadAtTop;
+                    const content = element.firstElementChild;
+                    let collapseSpace = 0;
+                    let collapsedHeight = 0;
                     const notify = (event) => {
+                        // Retire blank space as the user scrolls up or new messages fill it.
+                        if (collapseSpace) {
+                            const growth = Math.max(0, content.offsetHeight - collapsedHeight);
+                            const scrolled = Math.min(collapseSpace, Math.max(0, -element.scrollTop));
+                            if (growth || scrolled) {
+                                collapsedHeight = content.offsetHeight;
+                                collapseSpace = Math.max(0, collapseSpace - scrolled - growth);
+                                const offset = element.scrollTop + scrolled;
+                                content.style.marginBottom = collapseSpace ? collapseSpace + "px" : "";
+                                element.scrollTop = offset;
+                            }
+                        }
                         const range = element.scrollHeight - element.clientHeight;
                         // In a reversed column, scrollTop is zero at the bottom and negative above it.
                         const offset = element.scrollTop + (startAtBottom ? range : 0);
@@ -119,12 +134,63 @@
                             dotNetRef.invokeMethodAsync("RefreshScrollStateAsync", up, down).catch(() => {});
                         }
                     };
+                    const anchorToggle = event => {
+                        const button = event.target.closest("button[data-chat-toggle]");
+                        if (!button) {
+                            return;
+                        }
+
+                        const expanding = button.getAttribute("aria-expanded") === "false";
+                        const top = button.getBoundingClientRect().top;
+                        // After Blazor renders, measure the row because the sticky button may already be pinned.
+                        requestAnimationFrame(() => {
+                            if (!element.contains(button)) {
+                                return;
+                            }
+                            if (collapseSpace) {
+                                content.style.marginBottom = "";
+                                collapseSpace = 0;
+                            }
+                            const row = button.parentElement.getBoundingClientRect();
+                            element.scrollTop += row.top - top;
+                            if (!expanding) {
+                                // At the end of the chat the reversed viewport cannot scroll past zero.
+                                const missing = button.getBoundingClientRect().top - top;
+                                if (missing > 1) {
+                                    collapseSpace = missing;
+                                    collapsedHeight = content.offsetHeight;
+                                    content.style.marginBottom = missing + "px";
+                                }
+                            }
+                            previousScrollTop = element.scrollTop;
+
+                            if (expanding) {
+                                const height = button.getBoundingClientRect().height;
+                                const preview = Math.min(row.height - height, element.clientHeight * 0.4);
+                                requestAnimationFrame(() => {
+                                    if (!element.contains(button) || button.getAttribute("aria-expanded") !== "true") {
+                                        return;
+                                    }
+                                    const space = element.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom;
+                                    if (space >= preview) {
+                                        return;
+                                    }
+                                    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                                    element.scrollBy({ top: preview - space, behavior: reduceMotion ? "auto" : "smooth" });
+                                });
+                            }
+                        });
+                    };
+                    if (startAtBottom) {
+                        element.addEventListener("click", anchorToggle, true);
+                    }
                     const observer = new ResizeObserver(notify);
                     observer.observe(element);
                     observer.observe(element.firstElementChild);
                     element.addEventListener("scroll", notify);
                     element.__robaloScrollCleanup = () => {
                         observer.disconnect();
+                        element.removeEventListener("click", anchorToggle, true);
                         element.removeEventListener("scroll", notify);
                     };
                 },

@@ -250,7 +250,7 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
         foreach (var entry in messages.OrderBy(entry => entry.Message.MessageNumber))
         {
             // Form copy runs in message-number order, before positioning ordinary replies.
-            if (entry.Message.EventType is "UserMessageCopied" or "AssistantMessageCopied")
+            if (entry.Message.EventType is "UserMessageCopied" or "AssistantMessageCopied" or "SummaryMessageCopied")
             {
                 group ??= new CopiedGroup();
                 // Older pages can prepend copies to a group that is already expanded.
@@ -312,6 +312,7 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     private sealed record ChatMessage(MessageResponse Message, MarkupString Content, bool IsLive = false)
     {
         public CopiedGroup? Group { get; set; }
+        public bool SummaryCollapsed { get; set; } = Message.EventType == "SummaryMessageAdded";
     }
 
     private sealed class CopiedGroup

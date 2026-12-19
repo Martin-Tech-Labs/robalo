@@ -210,26 +210,6 @@ h1 {
     background: linear-gradient(135deg, #f8f4fe 0%, #ede5fa 100%);
 }
 
-.chat-message-summary-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.08rem 0.45rem;
-    border: 1px solid #d7c8ef;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.7);
-    color: #5f4a8f;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1.5;
-    text-transform: uppercase;
-}
-
-.chat-message-summary-icon {
-    flex: none;
-}
-
 .chat-message-summary .chat-message-content {
     font-size: 0.95rem;
 }
@@ -241,12 +221,22 @@ h1 {
     min-width: 0;
 }
 
+.summary-toggle {
+    width: fit-content;
+    margin-inline: auto;
+}
+
+.summary-toggle[aria-expanded="true"] {
+    margin-bottom: 0.85rem;
+}
+
+.summary-toggle,
 .copied-group > button {
     position: sticky;
     top: 0.25rem;
     z-index: 2;
     align-self: center;
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 0.35rem;
     padding: 0.5rem 0.85rem;
@@ -258,15 +248,18 @@ h1 {
     font-weight: 600;
 }
 
+.summary-toggle:is(:hover, :focus-visible),
 .copied-group > button:hover,
 .copied-group > button:focus-visible {
     background: #dceafb;
 }
 
+.summary-toggle[aria-expanded="true"],
 .copied-group > button[aria-expanded="true"] {
     box-shadow: 0 2px 6px rgb(23 40 59 / 12%);
 }
 
+.summary-toggle[aria-expanded="true"] svg,
 .copied-group > button[aria-expanded="true"] svg {
     transform: rotate(90deg);
 }

@@ -59,13 +59,13 @@
                         <li @key="item.Message.MessageId" class="@(group is not null ? "copied-group" : item.IsLive ? "chat-entry-live" : null)">
                             @if (group is not null)
                             {
-                                <button type="button" aria-expanded="@(group.Expanded ? "true" : "false")"
+                                <button type="button" data-chat-toggle aria-expanded="@(group.Expanded ? "true" : "false")"
                                         @onclick="() => group.Expanded = !group.Expanded">
                                     <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
                                         <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor"
                                               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                                     </svg>
-                                    @(group.Expanded ? "Collapse copied messages" : "Copied messages") (@group.Entries.Count)
+                                    @("Copied messages") (@group.Entries.Count)
                                 </button>
                             }
                             @foreach (var entry in group?.VisibleEntries ?? [item])
@@ -83,22 +83,26 @@
                                     var messageClass = presentation.IsCopied
                                         ? $"chat-message {presentation.Style} chat-message-copied"
                                         : $"chat-message {presentation.Style}";
+                                    var isSummary = presentation.Style == "chat-message-summary";
+                                    @if (isSummary && !presentation.IsCopied)
+                                    {
+                                        <button type="button" class="summary-toggle" data-chat-toggle
+                                                aria-expanded="@(entry.SummaryCollapsed ? "false" : "true")"
+                                                @onclick="() => entry.SummaryCollapsed = !entry.SummaryCollapsed">
+                                            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                                                <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor"
+                                                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                            </svg>
+                                            @presentation.Label
+                                        </button>
+                                        if (entry.SummaryCollapsed)
+                                        {
+                                            continue;
+                                        }
+                                    }
                                     <div @key="message.MessageId" class="@messageClass">
                                         <div class="chat-message-header">
-                                            @if (presentation.Style == "chat-message-summary")
-                                            {
-                                                <span class="chat-message-summary-label">
-                                                    <svg class="chat-message-summary-icon" width="13" height="13" viewBox="0 0 14 14" aria-hidden="true">
-                                                        <path d="M3 2.5h5.5L11 5v6.5H3z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
-                                                        <path d="M8.5 2.5V5H11M5 7.5h4M5 9.5h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
-                                                    </svg>
-                                                    @presentation.Label
-                                                </span>
-                                            }
-                                            else
-                                            {
-                                                <strong>@presentation.Label</strong>
-                                            }
+                                            <strong>@presentation.Label</strong>
                                             @if (!string.IsNullOrWhiteSpace(message.Model))
                                             {
                                                 <span class="chat-model">@message.Model</span>

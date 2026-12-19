@@ -42,6 +42,8 @@ article.content:has(> .new-chat) {
 }
 
 .new-chat-logo {
+    flex: none;
+    aspect-ratio: 2064 / 465;
     align-self: center;
     width: min(16rem, 72%);
     height: auto;
