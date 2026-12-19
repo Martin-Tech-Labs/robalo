@@ -1,0 +1,52 @@
+.message-composer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem 0 0.25rem;
+}
+
+.message-composer-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+}
+
+.message-composer-row textarea {
+    flex: 1;
+    min-width: 0;
+    field-sizing: content;
+    /* Include the form control's vertical padding and borders. */
+    min-height: calc(2lh + 0.75rem + 2px);
+    max-height: calc(8lh + 0.75rem + 2px);
+    overflow-y: auto;
+    resize: none;
+}
+
+.message-composer-row button {
+    white-space: nowrap;
+}
+
+.message-composer-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid #b6d6f5;
+    border-radius: 0.75rem;
+    background: #edf6ff;
+    color: #174875;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.message-composer-notice svg {
+    flex: none;
+    color: #226bb1;
+}
+
+.message-composer-error {
+    margin: 0;
+    color: #b02a37;
+    font-size: 0.875rem;
+}

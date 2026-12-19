@@ -1,0 +1,47 @@
+.thread-badge {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid rgb(255 255 255 / 16%);
+    border-radius: 50%;
+    background: var(--thread-badge-color, #1d3146);
+    color: #fff;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.thread-badge[data-color="0"] {
+    --thread-badge-color: #456888;
+}
+
+.thread-badge[data-color="1"] {
+    --thread-badge-color: #35736f;
+}
+
+.thread-badge[data-color="2"] {
+    --thread-badge-color: #70628c;
+}
+
+.thread-badge[data-color="3"] {
+    --thread-badge-color: #895b74;
+}
+
+.thread-badge[data-color="4"] {
+    --thread-badge-color: #8b624c;
+}
+
+.thread-badge[data-color="5"] {
+    --thread-badge-color: #597253;
+}
+
+.thread-badge[data-color="6"] {
+    --thread-badge-color: #955952;
+}
+
+.thread-badge[data-color="7"] {
+    --thread-badge-color: #806c3e;
+}

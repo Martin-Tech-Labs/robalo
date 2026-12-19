@@ -12,6 +12,7 @@ export interface ServiceDiscovery {
     events: Link;
     operational_events: Link;
     configuration: Link;
+    app: Link;
   };
 }
 export interface Link {

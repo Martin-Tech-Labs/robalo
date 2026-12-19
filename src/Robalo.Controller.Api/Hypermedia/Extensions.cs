@@ -26,6 +26,9 @@ public static class Extensions
     public static Link LinkToConfiguration(this IHttpContextAccessor accessor)
          => accessor.HttpContext!.LinkToPath($"/configuration");
 
+    public static Link LinkToApp(this IHttpContextAccessor accessor)
+         => accessor.HttpContext!.LinkToPath($"/app/");
+
     public static Link LinkToThreadId(this IHttpContextAccessor accessor, string threadId)
         => accessor.HttpContext!.LinkToPath($"/threads/{threadId}");
 

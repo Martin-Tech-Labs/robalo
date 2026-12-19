@@ -1,12 +1,85 @@
-﻿@inherits LayoutComponentBase
-<div class="page">
-    <div class="sidebar">
-        <ThreadList />
+﻿@using Robalo.WebApplication.Components
+@inherits LayoutComponentBase
+<div inert="@(deletionTarget is not null)" class="page @(sidebarOpen ? "sidebar-open" : null)" @ref="pageContainer" style="@($"--sidebar-width: {sidebarWidth}px")"
+     @onpointerup="EndResize" @onpointercancel="EndResize" @onpointerleave="EndResize">
+    <button class="thread-menu" type="button" @onkeydown="HandleKeyDown" aria-controls="thread-sidebar"
+            aria-label="@(sidebarOpen ? "Close chats" : "Open chats")"
+            aria-expanded="@(sidebarOpen ? "true" : "false")" @onclick="() => sidebarOpen = !sidebarOpen">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="@(sidebarOpen ? "M6 6L18 18M6 18L18 6" : "M20 12H4M12 4L4 12L12 20")" />
+        </svg>
+    </button>
+    <div class="sidebar" id="thread-sidebar" @onkeydown="HandleKeyDown"
+         @ontouchstart="BeginSwipe" @ontouchend="EndSwipe" @ontouchcancel="CancelSwipe">
+        @if (!controller.IsOnline)
+        {
+            <div class="connection-status" role="status">Reconnecting…</div>
+        }
+        <ThreadList @ref="threadList" DeleteRequested="RequestDeletion" ThreadSelected="SelectThread" SelectedThreadId="@selectedThread?.Id"
+                    HasThreadsChanged="value => hasThreads = value"
+                    SelectedThreadUpdated="thread => selectedThread = thread"
+                    NewThreadRequested="StartNewThread" PendingThreadId="@pendingThreadId" />
     </div>
 
-    <main>
-        <article class="content px-4">
-            @Body
+    <div class="sidebar-divider" @ref="divider"
+         role="separator" tabindex="0" aria-label="Chat sidebar width"
+         aria-orientation="vertical" aria-controls="thread-sidebar"
+         aria-valuemin="@MinimumSidebarWidth" aria-valuemax="@maxSidebarWidth" aria-valuenow="@sidebarWidth"
+         @onpointerdown="BeginResizeAsync" @onpointermove="ResizeSidebar" @onkeydown="ResizeWithKeyboardAsync"></div>
+
+    <main @ontouchstart="BeginSwipe" @ontouchend="EndSwipe" @ontouchcancel="CancelSwipe">
+        @if (!controller.IsOnline)
+        {
+            <div class="connection-status mobile-banner" role="status">Reconnecting…</div>
+        }
+        <article class="content">
+            @if (selectedThread is { } thread)
+            {
+                <ChatWindow @key="thread.Id" Thread="thread" DeleteRequested="RequestDeletion" ThreadMissing="OnThreadMissingAsync" />
+            }
+            else if (pendingThreadId is not null)
+            {
+                <p role="status">Opening chat…</p>
+            }
+            else if (createThreadHref is { } href)
+            {
+                <section class="new-chat" aria-label="New chat">
+                    <img class="new-chat-logo" src="robalo.svg" alt="Robalo" width="2064" height="465" />
+                    @if (!controller.IsOnline)
+                    {
+                        <ConnectionNotice>
+                            Feel free to draft your message. Hopefully, by the time you’re done, we’ll be back online!
+                        </ConnectionNotice>
+                    }
+                    <MessageComposer DraftKey="new-chat" SubmitHref="href" MessageSent="ThreadCreated" />
+                    @if (hasThreads)
+                    {
+                        <button class="back-to-chat" type="button" @onclick="BackToChatAsync">
+                            <span aria-hidden="true">←</span> Back to chat
+                        </button>
+                    }
+                </section>
+            }
+            else
+            {
+                @Body
+            }
         </article>
     </main>
+
+    @if (missingThread is { } missing)
+    {
+        <DeletedChatNotice @key="missing.Id" Title="@missing.Title" Dismissed="() => missingThread = null" />
+    }
+
+    @if (resizePointerId is not null)
+    {
+        <div class="sidebar-resize-overlay" aria-hidden="true" @onpointermove="ResizeSidebar"></div>
+    }
 </div>
+
+@if (deletionTarget is { } target)
+{
+    <DeleteThreadDialog Thread="target" Cancelled="() => deletionTarget = null" Deleted="OnThreadDeletedAsync" ThreadMissing="OnThreadMissingAsync" />
+}

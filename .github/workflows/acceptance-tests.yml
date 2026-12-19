@@ -37,8 +37,19 @@ jobs:
         run: docker compose up -d --wait --wait-timeout 30
 
       - name: Acceptance Tests
+        env:
+          MOCHA_OPTIONS: --forbid-only
         run: dotnet run cake.cs -- --target=AcceptanceTests --configuration=Release
         
+      - name: Upload web app screenshot on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webapp-failure
+          path: TestResults/webapp-failure.png
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: Collect Docker logs on failure
         if: failure()
         uses: step-security/gh-docker-logs@v2

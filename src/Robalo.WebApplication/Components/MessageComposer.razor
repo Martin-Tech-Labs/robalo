@@ -1,0 +1,30 @@
+<form class="message-composer" @onsubmit="SubmitAsync" @onsubmit:preventDefault="true">
+    @if (lengthNotice is not null)
+    {
+        <p class="message-composer-notice" role="status">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <circle cx="10" cy="10" r="8.5" />
+                <path d="M10 9.5V14M10 6v.25" stroke-linecap="round" />
+            </svg>
+            @lengthNotice
+        </p>
+    }
+    else if (error is not null)
+    {
+        <p class="message-composer-error" role="alert">@error</p>
+    }
+    <div class="message-composer-row">
+        <textarea class="form-control"
+                  aria-label="Message"
+                  placeholder="Send a message to Robalo…"
+                  rows="@DraftRows"
+                  @bind="Draft"
+                  @bind:event="oninput"
+                  disabled="@isSubmitting"></textarea>
+        <button type="submit"
+                class="btn btn-primary"
+                disabled="@(!CanSend)" title="@(controller.IsOnline ? null : "Sending will be available when you reconnect.")">
+            @(isSubmitting ? "Sending…" : "Send")
+        </button>
+    </div>
+</form>

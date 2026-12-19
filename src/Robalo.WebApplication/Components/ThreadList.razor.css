@@ -1,0 +1,253 @@
+.threads {
+    --scroll-fade: #1c3045;
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+    min-height: 0;
+    color: #eef4fa;
+}
+
+.threads-heading {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid #2c4056;
+}
+
+.new-thread {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    min-height: 44px;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid #5485b2;
+    border-radius: 0.65rem;
+    background: #305f8c;
+    color: #fff;
+    font-weight: 600;
+}
+
+.new-thread:active {
+    background: #396fa1;
+}
+
+@media (hover: hover) {
+    .new-thread:hover {
+        background: #396fa1;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .new-thread::after {
+        content: "";
+        position: absolute;
+        inset: -50% 0;
+        pointer-events: none;
+        background: radial-gradient(ellipse, rgb(153 222 255 / 28%), transparent 70%);
+        transform: translateX(100%);
+    }
+}
+
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+    .new-thread::after {
+        transition: transform 500ms ease-out;
+    }
+
+    .new-thread:active::after {
+        transform: translateX(-55%);
+        transition: none;
+    }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .new-thread:hover::after {
+        animation: new-chat-wave 1.2s linear infinite;
+    }
+}
+
+@keyframes new-chat-wave {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+}
+
+.new-thread:focus-visible {
+    outline: 2px solid #a6d7ff;
+    outline-offset: 3px;
+}
+
+.threads ::deep .scroll-viewport {
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
+}
+
+.threads ::deep .scroll-viewport::-webkit-scrollbar {
+    width: 10px;
+}
+
+.threads ::deep .scroll-viewport::-webkit-scrollbar-track {
+    background: #17283b;
+}
+
+.threads ::deep .scroll-viewport::-webkit-scrollbar-thumb {
+    background: #6f859b;
+    border: 2px solid #17283b;
+    border-radius: 6px;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    .threads ::deep .scroll-viewport {
+        scrollbar-color: #6f859b #17283b;
+        scrollbar-width: thin;
+    }
+}
+
+ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+    list-style: none;
+    padding: 0.5rem 0.4rem 0.5rem 0.65rem;
+    margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .thread-item--new ::deep .thread-header {
+        border-radius: 0.4rem;
+        animation: thread-added 2s ease-out;
+    }
+}
+
+@keyframes thread-added {
+    from {
+        background-color: #466988;
+    }
+
+    to {
+        background-color: transparent;
+    }
+}
+
+.thread-title {
+    flex: 1;
+    min-width: 0;
+    display: block;
+    padding: 0.6rem 0.65rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.thread-title:hover {
+    background: #2a4057;
+}
+
+.thread-title[aria-current="true"] {
+    background: #345b7e;
+    box-shadow: inset 3px 0 #91d1ff;
+    color: #fff;
+    font-weight: 600;
+}
+
+.thread-title:focus-visible {
+    outline: 2px solid #97c7eb;
+    outline-offset: -2px;
+}
+
+@media (max-width: 640px) {
+    .threads-heading {
+        padding-right: calc(44px + 1rem);
+    }
+
+    ul {
+        gap: 0.5rem;
+    }
+
+    .thread-title {
+        min-height: 48px;
+        font-size: 1rem;
+        font-weight: 500;
+    }
+}
+
+.thread-status {
+    margin: 0;
+    padding: 1rem;
+    color: #b6c6d6;
+}
+
+.thread-error {
+    display: grid;
+    gap: 0.65rem;
+    justify-items: start;
+}
+
+.thread-error-title {
+    margin: 0;
+    color: #eef4fa;
+    font-weight: 600;
+}
+
+.thread-error-detail {
+    margin: 0;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+li {
+    touch-action: pan-y pinch-zoom;
+}
+
+.chat-actions,
+.delete-chat {
+    flex: none;
+    min-height: 2.75rem;
+    border: 0;
+    border-radius: 0.45rem;
+    color: #fff;
+}
+
+.chat-actions {
+    display: none;
+    width: 2.25rem;
+    background: transparent;
+    font-size: 1.4rem;
+}
+
+.chat-actions:hover {
+    background: #345b7e;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .chat-actions[aria-expanded="false"] {
+        display: block;
+    }
+
+    li:not(:hover, :focus-within) .chat-actions {
+        opacity: 0;
+    }
+}
+
+.delete-chat {
+    padding-inline: 0.75rem;
+    background: #bb253b;
+    font-weight: 600;
+}
+
+.delete-chat:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.delete-chat:enabled:hover {
+    background: #a51e32;
+}

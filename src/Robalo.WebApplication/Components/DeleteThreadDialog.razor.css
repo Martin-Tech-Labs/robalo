@@ -1,0 +1,44 @@
+.delete-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgb(16 32 49 / 55%);
+}
+
+section {
+    width: min(100%, 25rem);
+    max-height: 90dvh;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    padding: 1.4rem;
+    background: #fff;
+    color: #17283b;
+    border-radius: 1rem;
+    box-shadow: 0 1rem 3rem #14283b40;
+}
+
+h2 {
+    font-size: 1.35rem;
+    font-weight: 650;
+}
+
+.chat-name {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-block: 1rem;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+button {
+    min-height: 44px;
+    padding-inline: 1rem;
+}

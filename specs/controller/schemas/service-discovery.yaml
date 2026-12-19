@@ -10,6 +10,7 @@ properties:
       - events
       - operational_events
       - configuration
+      - app
     properties:
       self:
         $ref: './link.yaml'
@@ -20,6 +21,8 @@ properties:
       operational_events:
         $ref: './link.yaml'
       configuration:
+        $ref: './link.yaml'
+      app:
         $ref: './link.yaml'
     additionalProperties: false
 additionalProperties: false
