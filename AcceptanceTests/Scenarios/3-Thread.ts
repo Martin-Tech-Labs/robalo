@@ -23,7 +23,7 @@ import type { AnswerCompleted, AnswerStarted, OperationalEventWrapper } from '..
 import type { Configuration } from '../Api/Types/configuration.d.ts';
 
 
-describe.only('3 - Threads @drei @threads', () => {
+describe('3 - Threads @drei @threads', () => {
     let serviceDiscovery: ServiceDiscovery;
     let thread: Thread;
     let response: Response;
