@@ -30,7 +30,7 @@ public class MessageApiRequestValidatorTests
 
         result.IsValid.ShouldBeFalse();
         result.Errors.Count.ShouldBe(1);
-        result.Errors.Single().ErrorMessage.ShouldBe("content_must_not_exceed_100_characters");
+        result.Errors.Single().ErrorMessage.ShouldBe("content_must_not_exceed_100000_characters");
     }
 
     [Fact]
