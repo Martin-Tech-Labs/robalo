@@ -13,23 +13,49 @@
     {
         <p class="message-composer-error" role="alert">@error</p>
     }
-    <div class="message-composer-row">
-        <textarea class="form-control"
+    <div class="message-composer-row form-control">
+        <textarea @ref="textBox" class="form-control"
                   aria-label="Message"
                   placeholder="Send a message to Robalo…"
                   rows="@DraftRows"
                   @bind="Draft"
                   @bind:event="oninput"
                   @onkeydown="HandleKeyDownAsync"
+                  @ontouchstart="StartSwipe"
+                  @ontouchmove="UpdateSwipe"
+                  @ontouchmove:preventDefault="@(swipeStart is not null)"
+                  @ontouchend="FinishSwipeAsync"
+                  @ontouchcancel="ResetSwipe"
                   disabled="@isSubmitting"></textarea>
-        <button type="submit"
-                class="btn btn-primary"
-                aria-keyshortcuts="@(useCommand ? "Meta+Enter" : "Control+Enter")"
-                disabled="@(!CanSend)" title="@(controller.IsOnline ? null : "Sending will be available when you reconnect.")">
-            @(isSubmitting ? "Sending…" : "Send")
-        </button>
+        @if (swipeDistance > 8)
+        {
+            <span class="swipe-hint @(swipeDistance >= SwipeThreshold ? "ready" : null)" aria-hidden="true">
+                @(swipeDistance >= SwipeThreshold ? "Release to send" : "↑ Swipe to send")
+            </span>
+        }
+        @if (HasDraft || isSubmitting)
+        {
+            <button type="submit"
+                    class="btn btn-primary send-button"
+                    aria-label="@(isSubmitting ? "Sending…" : "Send")"
+                    aria-keyshortcuts="@(useCommand ? "Meta+Enter" : "Control+Enter")"
+                    disabled="@(!CanSend)" title="@(controller.IsOnline ? "Send" : "Sending will be available when you reconnect.")">
+                @if (isSubmitting)
+                {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                }
+                else
+                {
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 20V4m-7 7 7-7 7 7" />
+                    </svg>
+                }
+            </button>
+        }
     </div>
     <small class="text-secondary shortcut-hint">
-        Press <span class="text-nowrap"><kbd>@(useCommand ? "⌘" : "Ctrl")</kbd> + <kbd>Enter</kbd></span> to send a message.
+        Press <span class="text-nowrap"><kbd>@(useCommand ? "⌘" : "Ctrl")</kbd> + <kbd>Enter</kbd></span> to send a message
+        or <span class="text-nowrap">swipe up <span aria-hidden="true">↑</span></span> on a touchscreen.
     </small>
 </form>

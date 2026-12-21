@@ -111,6 +111,10 @@
                 usesCommandKey() {
                     return /^(Mac|iPhone|iPad|iPod)/.test(navigator.platform);
                 },
+                canSwipeToSend(textBox) {
+                    return textBox.clientHeight > 0 && textBox.scrollHeight <= textBox.clientHeight &&
+                        textBox.selectionStart === textBox.selectionEnd;
+                },
                 isVisible(elementId) {
                     const element = document.getElementById(elementId);
                     return element !== null && getComputedStyle(element).display !== "none";
