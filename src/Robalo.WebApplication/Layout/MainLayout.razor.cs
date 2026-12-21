@@ -10,6 +10,7 @@ public partial class MainLayout(IJSRuntime jsRuntime, ControllerClient controlle
     private const int MinimumSidebarWidth = 224;
     private const int KeyboardResizeStep = 16;
 
+    private readonly HashSet<string> unreadThreadIds = new();
     private ThreadList? threadList;
     private ThreadListItem? deletionTarget;
     private ThreadListItem? missingThread;
@@ -27,6 +28,20 @@ public partial class MainLayout(IJSRuntime jsRuntime, ControllerClient controlle
     private int resizeStartWidth;
     private ElementReference pageContainer;
     private ElementReference divider;
+
+    private bool ShowMenuDot => !sidebarOpen && unreadThreadIds.Any(id => id != selectedThread?.Id);
+
+    private void SetUnread(string id, bool unread)
+    {
+        if (unread)
+        {
+            unreadThreadIds.Add(id);
+        }
+        else
+        {
+            unreadThreadIds.Remove(id);
+        }
+    }
 
     protected override void OnInitialized() => controller.ConnectionChanged += OnConnectionChanged;
 
@@ -97,6 +112,7 @@ public partial class MainLayout(IJSRuntime jsRuntime, ControllerClient controlle
     {
         controller.Cache.Remove(id);
         drafts.Remove(id);
+        unreadThreadIds.Remove(id);
         if (deletionTarget?.Id == id)
         {
             deletionTarget = null;

@@ -64,6 +64,49 @@
                 },
             };
 
+            const readingPositions = new Map();
+
+            function rememberPosition(messages, top) {
+                // Find the first visible row without scanning the entire history on each scroll.
+                const rows = messages.children;
+                let low = 0;
+                let high = rows.length;
+                while (low < high) {
+                    const mid = Math.floor((low + high) / 2);
+                    if (rows[mid].getBoundingClientRect().bottom <= top) {
+                        low = mid + 1;
+                    } else {
+                        high = mid;
+                    }
+                }
+
+                const row = rows[low];
+                if (row) {
+                    readingPositions.set(messages.dataset.threadId, {
+                        id: row.dataset.messageId,
+                        offset: row.getBoundingClientRect().top - top
+                    });
+                }
+            }
+
+            function restorePosition(element, messages) {
+                const position = readingPositions.get(messages.dataset.threadId);
+                if (!position) {
+                    return;
+                }
+
+                const row = messages.querySelector(`[data-message-id="${CSS.escape(position.id)}"]`);
+                const rect = row?.getBoundingClientRect();
+                if (!rect || rect.height + position.offset <= 0 || position.offset >= element.clientHeight) {
+                    return;
+                }
+
+                const target = element.scrollTop + rect.top - element.getBoundingClientRect().top - position.offset;
+                if (target < -1 && -target <= element.scrollHeight - element.clientHeight + 1) {
+                    element.scrollTop = target;
+                }
+            }
+
             window.robaloUi = {
                 isVisible(elementId) {
                     const element = document.getElementById(elementId);
@@ -86,17 +129,64 @@
                         behavior: reduceMotion ? "auto" : "smooth",
                     });
                 },
+                observeChatOrder(element, content) {
+                    const positions = () => new Map(Array.from(content.querySelectorAll("ul > li"),
+                        row => [row, row.offsetTop]));
+                    let previous = positions();
+                    const resize = new ResizeObserver(() => previous = positions());
+                    resize.observe(content);
+                    const changes = new MutationObserver(records => {
+                        if (!records.some(record => record.target.tagName === "UL")) {
+                            return;
+                        }
+
+                        const current = positions();
+                        if (element.scrollTop > 1) {
+                            // Anchor the first visible chat that wasn't promoted.
+                            for (const [row, top] of previous) {
+                                if (current.get(row) >= top && top + row.offsetHeight > element.scrollTop) {
+                                    element.scrollTop += current.get(row) - top;
+                                    break;
+                                }
+                            }
+                        } else if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                            for (const [row, top] of current) {
+                                const from = previous.get(row);
+                                if (from === undefined || from === top || top > element.clientHeight) {
+                                    continue;
+                                }
+
+                                const delta = Math.min(from - top, element.clientHeight);
+                                row.animate([{ transform: `translateY(${delta}px)` }, { transform: "none" }],
+                                    { duration: 270, easing: "ease-out" });
+                            }
+                        }
+                        previous = current;
+                    });
+                    changes.observe(content, { childList: true, subtree: true });
+                    return () => {
+                        changes.disconnect();
+                        resize.disconnect();
+                    };
+                },
                 observeScroll(element, dotNetRef, startAtBottom, loadAtTop) {
                     if (!element) {
                         return;
                     }
 
                     window.robaloUi.unobserveScroll(element);
+                    const content = element.firstElementChild;
+                    const messages = content.querySelector(".chat-messages");
+                    const threadId = messages?.dataset.threadId;
+                    if (threadId) {
+                        restorePosition(element, messages);
+                    }
+
                     let canScrollUp = false;
-                    let canScrollDown = false;
+                    // Report the initial position even when the entire chat fits.
+                    let canScrollDown = startAtBottom ? null : false;
                     let previousScrollTop = element.scrollTop;
                     let fillingViewport = loadAtTop;
-                    const content = element.firstElementChild;
                     let collapseSpace = 0;
                     let collapsedHeight = 0;
                     const notify = (event) => {
@@ -128,6 +218,13 @@
                         }
                         const up = range > 1 && offset > 1;
                         const down = range > 1 && offset < range - 1;
+                        if (threadId && element.clientHeight > 0) {
+                            if (down) {
+                                rememberPosition(messages, element.getBoundingClientRect().top);
+                            } else {
+                                readingPositions.delete(threadId);
+                            }
+                        }
                         if (up !== canScrollUp || down !== canScrollDown) {
                             canScrollUp = up;
                             canScrollDown = down;
@@ -181,6 +278,41 @@
                             }
                         });
                     };
+                    const stopChatOrder = startAtBottom ? null : window.robaloUi.observeChatOrder(element, content);
+                    const arrivals = new MutationObserver(records => {
+                        const readingHistory = previousScrollTop < -1;
+                        // The latest page can arrive after the cached chat was restored.
+                        if (readingHistory && records.some(record => Array.from(record.addedNodes)
+                            .some(row => row.matches?.("li:last-child:not(.chat-entry-live)")))) {
+                            restorePosition(element, messages);
+                            previousScrollTop = element.scrollTop;
+                        }
+                        for (const record of records) {
+                            for (const row of record.addedNodes) {
+                                if (!row.matches?.(".chat-entry-live")) {
+                                    continue;
+                                }
+
+                                const message = row.getBoundingClientRect();
+                                const top = element.getBoundingClientRect().top;
+                                if (readingHistory) {
+                                    // A reversed column grows upwards. Keep older messages in place.
+                                    const gap = parseFloat(getComputedStyle(messages).rowGap);
+                                    if (message.bottom + gap + element.scrollTop - previousScrollTop > top) {
+                                        element.scrollTop = previousScrollTop - message.height - gap;
+                                    }
+                                } else if (row.querySelector(".chat-message-assistant")) {
+                                    // Keep the header below the fade at the top of the pane.
+                                    const fade = parseFloat(getComputedStyle(element.parentElement, "::before").height);
+                                    element.scrollTop += Math.min(0, message.top - top - fade);
+                                }
+                                previousScrollTop = element.scrollTop;
+                            }
+                        }
+                    });
+                    if (messages) {
+                        arrivals.observe(messages, { childList: true });
+                    }
                     if (startAtBottom) {
                         element.addEventListener("click", anchorToggle, true);
                     }
@@ -190,6 +322,8 @@
                     element.addEventListener("scroll", notify);
                     element.__robaloScrollCleanup = () => {
                         observer.disconnect();
+                        arrivals.disconnect();
+                        stopChatOrder?.();
                         element.removeEventListener("click", anchorToggle, true);
                         element.removeEventListener("scroll", notify);
                     };

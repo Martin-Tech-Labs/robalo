@@ -4,11 +4,16 @@
      @onpointerup="EndResize" @onpointercancel="EndResize" @onpointerleave="EndResize">
     <button class="thread-menu" type="button" @onkeydown="HandleKeyDown" aria-controls="thread-sidebar"
             aria-label="@(sidebarOpen ? "Close chats" : "Open chats")"
+            aria-description="@(ShowMenuDot ? "Unread messages" : null)"
             aria-expanded="@(sidebarOpen ? "true" : "false")" @onclick="() => sidebarOpen = !sidebarOpen">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <path d="@(sidebarOpen ? "M6 6L18 18M6 18L18 6" : "M20 12H4M12 4L4 12L12 20")" />
         </svg>
+        @if (ShowMenuDot)
+        {
+            <span class="unread-dot" aria-hidden="true"></span>
+        }
     </button>
     <div class="sidebar" id="thread-sidebar" @onkeydown="HandleKeyDown"
          @ontouchstart="BeginSwipe" @ontouchend="EndSwipe" @ontouchcancel="CancelSwipe">
@@ -17,6 +22,7 @@
             <div class="connection-status" role="status">Reconnecting…</div>
         }
         <ThreadList @ref="threadList" DeleteRequested="RequestDeletion" ThreadSelected="SelectThread" SelectedThreadId="@selectedThread?.Id"
+                    UnreadThreadIds="unreadThreadIds" ThreadUnread="id => unreadThreadIds.Add(id)"
                     HasThreadsChanged="value => hasThreads = value"
                     SelectedThreadUpdated="thread => selectedThread = thread"
                     NewThreadRequested="StartNewThread" PendingThreadId="@pendingThreadId" />
@@ -36,7 +42,9 @@
         <article class="content">
             @if (selectedThread is { } thread)
             {
-                <ChatWindow @key="thread.Id" Thread="thread" DeleteRequested="RequestDeletion" ThreadMissing="OnThreadMissingAsync" />
+                <ChatWindow @key="thread.Id" Thread="thread" InitiallyUnread="unreadThreadIds.Contains(thread.Id)"
+                            UnreadChanged="unread => SetUnread(thread.Id, unread)"
+                            DeleteRequested="RequestDeletion" ThreadMissing="OnThreadMissingAsync" />
             }
             else if (pendingThreadId is not null)
             {
@@ -52,7 +60,8 @@
                             Feel free to draft your message. Hopefully, by the time you’re done, we’ll be back online!
                         </ConnectionNotice>
                     }
-                    <MessageComposer DraftKey="new-chat" SubmitHref="href" MessageSent="ThreadCreated" />
+                    <MessageComposer DraftKey="new-chat" Submit="(content, token) => controller.CreateThreadAsync(href, content, token)"
+                                     MessageSent="ThreadCreated" />
                     @if (hasThreads)
                     {
                         <button class="back-to-chat" type="button" @onclick="BackToChatAsync">

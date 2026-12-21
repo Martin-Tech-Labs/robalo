@@ -27,7 +27,8 @@
 
     @if (messages is { Length: > 0 })
     {
-        <ScrollPane Label="messages" StartAtBottom="true" OnNearTop="LoadOlderMessagesAsync">
+        <ScrollPane @ref="history" Label="messages" StartAtBottom="true" InitiallyUnread="InitiallyUnread"
+                    UnreadChanged="UnreadChanged" OnNearTop="LoadOlderMessagesAsync">
             <div class="chat-history-content">
                 @if (controller.IsOnline && olderLoadError is not null)
                 {
@@ -47,7 +48,7 @@
                 {
                     <div class="chat-history-status chat-beginning">Beginning of conversation</div>
                 }
-                <ol class="chat-messages">
+                <ol class="chat-messages" data-thread-id="@Thread.Id">
                     @foreach (var item in messages)
                     {
                         var group = item.Group;
@@ -56,7 +57,8 @@
                             continue;
                         }
 
-                        <li @key="item.Message.MessageId" class="@(group is not null ? "copied-group" : item.IsLive ? "chat-entry-live" : null)">
+                        <li @key="item.Message.MessageId" data-message-id="@item.Message.MessageId"
+                            class="@(group is not null ? "copied-group" : item.IsLive ? "chat-entry-live" : null)">
                             @if (group is not null)
                             {
                                 <button type="button" data-chat-toggle aria-expanded="@(group.Expanded ? "true" : "false")"
@@ -150,5 +152,6 @@
         </div>
     }
 
-    <MessageComposer DraftKey="@Thread.Id" SubmitHref="Thread.MessagesHref" ThreadMissing="() => ThreadMissing.InvokeAsync(Thread)" />
+    <MessageComposer DraftKey="@Thread.Id" Submit="(content, token) => controller.SendMessageAsync(Thread.MessagesHref, content, token)"
+                     ThreadMissing="() => ThreadMissing.InvokeAsync(Thread)" />
 </section>

@@ -82,6 +82,7 @@
 .threads ::deep .scroll-viewport {
     overflow-y: scroll;
     scrollbar-gutter: stable;
+    overflow-anchor: none;
 }
 
 .threads ::deep .scroll-viewport::-webkit-scrollbar {
@@ -106,11 +107,12 @@
 }
 
 ul {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
     list-style: none;
-    padding: 0.5rem 0.4rem 0.5rem 0.65rem;
+    padding: 0.5rem 0.4rem 0.5rem 1.25rem;
     margin: 0;
 }
 
@@ -129,6 +131,19 @@ ul {
     to {
         background-color: transparent;
     }
+}
+
+.threads ::deep .thread-header {
+    position: relative;
+}
+
+.unread-dot {
+    position: absolute;
+    inset-inline-start: -0.9rem;
+    top: 50%;
+    translate: 0 -50%;
+    width: 0.55rem;
+    height: 0.55rem;
 }
 
 .thread-title {
