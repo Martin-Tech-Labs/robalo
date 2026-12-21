@@ -39,6 +39,7 @@ paths:
                       - events
                       - operational_events
                       - configuration
+                      - app
                     properties:
                       self:
                         type: object
@@ -69,6 +70,11 @@ paths:
                         required: *ref_0
                         properties: *ref_1
                         additionalProperties: false
+                      app:
+                        type: object
+                        required: *ref_0
+                        properties: *ref_1
+                        additionalProperties: false
                     additionalProperties: false
                 additionalProperties: false
               examples:
@@ -85,6 +91,8 @@ paths:
                         href: http://localhost:5050/controller/operational_events
                       configuration:
                         href: http://localhost:5050/controller/configuration
+                      app:
+                        href: http://localhost:5050/controller/app/
         '401':
           description: Missing or invalid Controller access token.
           content: &ref_2

@@ -1,0 +1,9 @@
+.offline-notice {
+    margin: 0;
+    padding: 0.6rem 0.85rem;
+    border-radius: 0.65rem;
+    background: #e4effb;
+    color: #295579;
+    font-size: 0.9rem;
+    text-align: center;
+}

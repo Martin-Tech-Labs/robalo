@@ -175,8 +175,19 @@ Task("PushContainerController")
 });
 
 
-Task("PublishController")
+Task("PublishApp")
 .IsDependentOn("Build")
+.Does(() =>
+{
+    DotNetPublish("src/Robalo.WebApplication/Robalo.WebApplication.csproj", new DotNetPublishSettings
+    {
+        Configuration = configuration,
+        OutputDirectory = "app/publish-app"
+    });
+});
+
+Task("PublishController")
+.IsDependentOn("PublishApp")
 .Does(() =>
 {
     DotNetPublish("src/Robalo.Controller.Api/Robalo.Controller.Api.csproj", new DotNetPublishSettings
@@ -185,6 +196,17 @@ Task("PublishController")
         NoBuild = true,
         OutputDirectory = "app/publish"
     });
+
+    const string publishedApp = "app/publish-app/wwwroot/app";
+    const string controllerWebRoot = "app/publish/wwwroot";
+    if (!FileExists(publishedApp + "/index.html"))
+    {
+        throw new InvalidOperationException("The Blazor publish did not produce wwwroot/app/index.html.");
+    }
+
+    EnsureDirectoryExists(controllerWebRoot);
+    CleanDirectory(controllerWebRoot);
+    CopyDirectory(publishedApp, controllerWebRoot + "/app");
 });
 
 Task("IntegrationTests")

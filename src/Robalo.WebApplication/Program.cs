@@ -7,16 +7,32 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 var controllerUrl = builder.Configuration["ControllerUrl"];
-if (!Uri.TryCreate(controllerUrl, UriKind.Absolute, out var controllerUri) ||
-    (controllerUri.Scheme != Uri.UriSchemeHttp && controllerUri.Scheme != Uri.UriSchemeHttps))
+if (string.IsNullOrWhiteSpace(controllerUrl))
 {
-    throw new InvalidOperationException("ControllerUrl must be an absolute HTTP or HTTPS URL.");
+    controllerUrl = "../";
 }
 
-builder.Services.AddScoped(_ => new HttpClient
+Uri? controllerUri;
+if (!Uri.TryCreate(controllerUrl, UriKind.Absolute, out controllerUri))
 {
-    BaseAddress = new Uri(controllerUri.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/")
-});
-builder.Services.AddScoped<ControllerClient>();
+    if (!Uri.TryCreate(builder.HostEnvironment.BaseAddress, UriKind.Absolute, out var appBaseUri) ||
+        !Uri.TryCreate(appBaseUri, controllerUrl, out controllerUri))
+    {
+        throw new InvalidOperationException("ControllerUrl must be an absolute or relative HTTP or HTTPS URL.");
+    }
+}
 
-await builder.Build().RunAsync();
+if (controllerUri.Scheme != Uri.UriSchemeHttp && controllerUri.Scheme != Uri.UriSchemeHttps)
+{
+    throw new InvalidOperationException("ControllerUrl must use the HTTP or HTTPS scheme.");
+}
+
+builder.Services.AddScoped(_ => new HttpClient());
+builder.Services.AddSingleton(new ControllerOptions(controllerUri));
+builder.Services.AddSingleton<RelativeTimeService>();
+builder.Services.AddScoped<ControllerClient>();
+builder.Services.AddScoped<MessageDrafts>();
+
+await using var host = builder.Build();
+host.Services.GetRequiredService<ControllerClient>().StartMessageSubscription();
+await host.RunAsync();

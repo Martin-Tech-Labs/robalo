@@ -1,0 +1,154 @@
+<section class="chat" aria-labelledby="chat-heading">
+    <header class="chat-heading">
+        <ThreadDetails Thread="Thread" CanDelete="controller.IsOnline" Floating="true" DeleteRequested="DeleteRequested" @bind-ExpandedThreadId="expandedThreadId">
+            <h1 id="chat-heading">@Thread.Title</h1>
+        </ThreadDetails>
+    </header>
+
+    @if (!controller.IsOnline)
+    {
+        <ConnectionNotice>
+            @(messages is { Length: > 0 }
+                ? "In the meantime, you can still read your messages, although some recent ones might be missing."
+                : "We’ll load this conversation as soon as we’re back online.")
+        </ConnectionNotice>
+    }
+    else if (loadError is not null)
+    {
+        <div role="alert">
+            <p>@loadError</p>
+            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="LoadMessagesAsync">Retry</button>
+        </div>
+    }
+    else if (messages is not { Length: > 0 })
+    {
+        <p role="status">@(messages is null ? "Loading messages…" : "No messages yet.")</p>
+    }
+
+    @if (messages is { Length: > 0 })
+    {
+        <ScrollPane Label="messages" StartAtBottom="true" OnNearTop="LoadOlderMessagesAsync">
+            <div class="chat-history-content">
+                @if (controller.IsOnline && olderLoadError is not null)
+                {
+                    <div class="chat-load-older-error" role="alert">
+                        @olderLoadError
+                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="RetryOlderMessagesAsync">Retry</button>
+                    </div>
+                }
+                else if (isLoadingOlder)
+                {
+                    <div class="chat-history-status" role="status">
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        Loading older messages…
+                    </div>
+                }
+                else if (controller.IsOnline && !isLoading && loadError is null && previousMessagesHref is null)
+                {
+                    <div class="chat-history-status chat-beginning">Beginning of conversation</div>
+                }
+                <ol class="chat-messages">
+                    @foreach (var item in messages)
+                    {
+                        var group = item.Group;
+                        if (group is not null && group.Entries[0] != item)
+                        {
+                            continue;
+                        }
+
+                        <li @key="item.Message.MessageId" class="@(group is not null ? "copied-group" : item.IsLive ? "chat-entry-live" : null)">
+                            @if (group is not null)
+                            {
+                                <button type="button" data-chat-toggle aria-expanded="@(group.Expanded ? "true" : "false")"
+                                        @onclick="() => group.Expanded = !group.Expanded">
+                                    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                                        <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor"
+                                              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+                                    @("Copied messages") (@group.Entries.Count)
+                                </button>
+                            }
+                            @foreach (var entry in group?.VisibleEntries ?? [item])
+                            {
+                                var message = entry.Message;
+                                if (message.EventType == "BreakMessageAdded")
+                                {
+                                    <div class="chat-break" role="separator" aria-label="Break">
+                                        <span aria-hidden="true">Break</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    var presentation = GetMessagePresentation(message.EventType);
+                                    var messageClass = presentation.IsCopied
+                                        ? $"chat-message {presentation.Style} chat-message-copied"
+                                        : $"chat-message {presentation.Style}";
+                                    var isSummary = presentation.Style == "chat-message-summary";
+                                    @if (isSummary && !presentation.IsCopied)
+                                    {
+                                        <button type="button" class="summary-toggle" data-chat-toggle
+                                                aria-expanded="@(entry.SummaryCollapsed ? "false" : "true")"
+                                                @onclick="() => entry.SummaryCollapsed = !entry.SummaryCollapsed">
+                                            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                                                <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor"
+                                                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                            </svg>
+                                            @presentation.Label
+                                        </button>
+                                        if (entry.SummaryCollapsed)
+                                        {
+                                            continue;
+                                        }
+                                    }
+                                    <div @key="message.MessageId" class="@messageClass">
+                                        <div class="chat-message-header">
+                                            <strong>@presentation.Label</strong>
+                                            @if (!string.IsNullOrWhiteSpace(message.Model))
+                                            {
+                                                <span class="chat-model">@message.Model</span>
+                                            }
+                                            @if (presentation.IsCopied)
+                                            {
+                                                <span class="chat-message-copied-badge"
+                                                      title="Copied into this segment during context compaction">Copied</span>
+                                            }
+                                            <RelativeTimestamp Value="@message.CreatedOn" Class="chat-message-time" />
+                                        </div>
+                                        <div class="chat-message-content">@entry.Content</div>
+                                        <CopyMessageButton Content="@message.Content" />
+                                    </div>
+                                }
+                            }
+                        </li>
+                    }
+                </ol>
+            </div>
+        </ScrollPane>
+    }
+
+    @if (IsTyping || IsCompacting)
+    {
+        <div class="chat-activity" role="status">
+            <svg viewBox="0 0 64 32" width="56" height="28" aria-hidden="true">
+                @if (IsCompacting)
+                {
+                    <g class="joining-fish">
+                        <use href="robalo.svg#fish" transform="translate(22 3) scale(.033)" />
+                    </g>
+                }
+                else
+                {
+                    <circle cx="7" cy="12" r="1.5" />
+                    <circle cx="13" cy="17" r="2" />
+                    <circle cx="20" cy="15" r="2.5" />
+                }
+                <g class="@(IsCompacting ? "compacting-fish" : "swimming-fish")">
+                    <use href="robalo.svg#fish" transform="translate(22 3) scale(.033)" />
+                </g>
+            </svg>
+            <span>@(IsCompacting ? "Compacting conversation" : "AI is typing")<span class="activity-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></span>
+        </div>
+    }
+
+    <MessageComposer DraftKey="@Thread.Id" SubmitHref="Thread.MessagesHref" ThreadMissing="() => ThreadMissing.InvokeAsync(Thread)" />
+</section>

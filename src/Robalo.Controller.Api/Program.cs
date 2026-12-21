@@ -190,6 +190,7 @@ if (!string.IsNullOrWhiteSpace(pathBase))
 
 // Match routes after UsePathBase so the static asset fallback for build manifests cannot reject API POST requests first.
 app.UseRouting();
+app.UseStaticFiles();
 app.MapStaticAssets();
 app.MapControllers();
 

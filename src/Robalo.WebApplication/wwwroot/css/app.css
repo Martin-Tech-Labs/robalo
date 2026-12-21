@@ -67,39 +67,52 @@ a, .btn-link {
         content: "An error has occurred."
     }
 
+#startup-progress {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: grid;
+    place-items: center;
+    background: #f3f6fa;
+}
+
+    #startup-progress[hidden] {
+        display: none;
+    }
+
 .loading-progress {
-    position: absolute;
-    display: block;
-    width: 8rem;
-    height: 8rem;
-    inset: 20vh 0 auto 0;
-    margin: 0 auto 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 1.75rem;
+    width: min(21rem, 72vw);
 }
 
-    .loading-progress circle {
-        fill: none;
-        stroke: #e0e0e0;
-        stroke-width: 0.6rem;
-        transform-origin: 50% 50%;
-        transform: rotate(-90deg);
-    }
-
-        .loading-progress circle:last-child {
-            stroke: #1b6ec2;
-            stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
-            transition: stroke-dasharray 0.05s ease-in-out;
-        }
-
-.loading-progress-text {
-    position: absolute;
-    text-align: center;
-    font-weight: bold;
-    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+.loading-progress img {
+    width: 100%;
+    height: auto;
 }
 
-    .loading-progress-text:after {
-        content: var(--blazor-load-percentage-text, "Loading");
+.loading-progress::after {
+    content: "";
+    width: 40%;
+    height: 0.25rem;
+    border-radius: 1rem;
+    background: #206b88;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .loading-progress::after {
+        animation: loading-pulse 1.4s ease-in-out infinite alternate;
     }
+}
+
+@keyframes loading-pulse {
+    from {
+        opacity: 0.35;
+        transform: scaleX(0.45);
+    }
+}
 
 code {
     color: #c02d76;

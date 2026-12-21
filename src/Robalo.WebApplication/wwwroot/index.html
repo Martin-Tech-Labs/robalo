@@ -4,23 +4,35 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Robalo.WebApplication</title>
+    <title>Robalo</title>
+    <meta name="apple-mobile-web-app-title" content="Robalo" />
     <base href="./" />
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="css/app.css" />
-    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="robalo-favicon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
     <link href="Robalo.WebApplication.styles.css" rel="stylesheet" />
     <script type="importmap"></script>
 </head>
 
 <body>
-    <div id="app">
-        <svg class="loading-progress">
-            <circle r="40%" cx="50%" cy="50%" />
-            <circle r="40%" cx="50%" cy="50%" />
-        </svg>
-        <div class="loading-progress-text"></div>
+    <div id="app"></div>
+    <div id="startup-progress">
+        <div class="loading-progress" role="status">
+            <img src="robalo.svg" alt="" width="2064" height="465" />
+            <span class="visually-hidden">Loading Robalo…</span>
+        </div>
+    </div>
+    <div id="startup-status" class="container py-5" hidden>
+        <div role="status">
+            <h1 id="startup-message" class="h4">Loading Robalo…</h1>
+            <p id="startup-detail" class="text-break"></p>
+        </div>
+        <p id="startup-resources" class="text-break" hidden></p>
+        <p id="startup-runtime" class="text-break" hidden></p>
+        <button id="startup-retry" type="button" class="btn btn-primary">Retry</button>
     </div>
 
     <div id="blazor-error-ui">
@@ -28,7 +40,306 @@
         <a href="." class="reload">Reload</a>
         <span class="dismiss">🗙</span>
     </div>
-    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script src="js/crypto-subtle-polyfill.js"></script>
+    <script id="blazor-startup" src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false" defer></script>
+    <script>
+        (() => {
+            const script = document.getElementById("blazor-startup");
+            const progress = document.getElementById("startup-progress");
+            const status = document.getElementById("startup-status");
+            const message = document.getElementById("startup-message");
+            const detail = document.getElementById("startup-detail");
+            const resources = document.getElementById("startup-resources");
+            const runtimeProbe = document.getElementById("startup-runtime");
+            const bootResources = new Map();
+            const startingBlazor = "Starting Blazor.";
+            let startupStage = "Loading the Blazor script.";
+            let resourceTimer;
+            let runtimeUrl;
+            let startupSettled = false;
+
+            window.robaloStartup = {
+                hide() {
+                    progress.hidden = true;
+                },
+            };
+
+            window.robaloUi = {
+                isVisible(elementId) {
+                    const element = document.getElementById(elementId);
+                    return element !== null && getComputedStyle(element).display !== "none";
+                },
+                scrollByViewport(element, direction) {
+                    if (!element) {
+                        return;
+                    }
+
+                    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                    if (direction > 0 && element.closest(".bottom-up")) {
+                        // The newest message is at offset zero in the reversed chat viewport.
+                        element.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+                        return;
+                    }
+
+                    element.scrollBy({
+                        top: direction * element.clientHeight * 0.8,
+                        behavior: reduceMotion ? "auto" : "smooth",
+                    });
+                },
+                observeScroll(element, dotNetRef, startAtBottom, loadAtTop) {
+                    if (!element) {
+                        return;
+                    }
+
+                    window.robaloUi.unobserveScroll(element);
+                    let canScrollUp = false;
+                    let canScrollDown = false;
+                    let previousScrollTop = element.scrollTop;
+                    let fillingViewport = loadAtTop;
+                    const content = element.firstElementChild;
+                    let collapseSpace = 0;
+                    let collapsedHeight = 0;
+                    const notify = (event) => {
+                        // Retire blank space as the user scrolls up or new messages fill it.
+                        if (collapseSpace) {
+                            const growth = Math.max(0, content.offsetHeight - collapsedHeight);
+                            const scrolled = Math.min(collapseSpace, Math.max(0, -element.scrollTop));
+                            if (growth || scrolled) {
+                                collapsedHeight = content.offsetHeight;
+                                collapseSpace = Math.max(0, collapseSpace - scrolled - growth);
+                                const offset = element.scrollTop + scrolled;
+                                content.style.marginBottom = collapseSpace ? collapseSpace + "px" : "";
+                                element.scrollTop = offset;
+                            }
+                        }
+                        const range = element.scrollHeight - element.clientHeight;
+                        // In a reversed column, scrollTop is zero at the bottom and negative above it.
+                        const offset = element.scrollTop + (startAtBottom ? range : 0);
+                        if (loadAtTop && element.clientHeight > 0) {
+                            const scrollingUp = event.type === "scroll" && element.scrollTop < previousScrollTop;
+                            previousScrollTop = element.scrollTop;
+                            // Once the first pages fill the pane, resizing or reconnecting must not load history.
+                            if (range > 0) {
+                                fillingViewport = false;
+                            }
+                            if (fillingViewport || (scrollingUp && offset <= 120)) {
+                                dotNetRef.invokeMethodAsync("ReachedTopAsync").catch(() => {});
+                            }
+                        }
+                        const up = range > 1 && offset > 1;
+                        const down = range > 1 && offset < range - 1;
+                        if (up !== canScrollUp || down !== canScrollDown) {
+                            canScrollUp = up;
+                            canScrollDown = down;
+                            dotNetRef.invokeMethodAsync("RefreshScrollStateAsync", up, down).catch(() => {});
+                        }
+                    };
+                    const anchorToggle = event => {
+                        const button = event.target.closest("button[data-chat-toggle]");
+                        if (!button) {
+                            return;
+                        }
+
+                        const expanding = button.getAttribute("aria-expanded") === "false";
+                        const top = button.getBoundingClientRect().top;
+                        // After Blazor renders, measure the row because the sticky button may already be pinned.
+                        requestAnimationFrame(() => {
+                            if (!element.contains(button)) {
+                                return;
+                            }
+                            if (collapseSpace) {
+                                content.style.marginBottom = "";
+                                collapseSpace = 0;
+                            }
+                            const row = button.parentElement.getBoundingClientRect();
+                            element.scrollTop += row.top - top;
+                            if (!expanding) {
+                                // At the end of the chat the reversed viewport cannot scroll past zero.
+                                const missing = button.getBoundingClientRect().top - top;
+                                if (missing > 1) {
+                                    collapseSpace = missing;
+                                    collapsedHeight = content.offsetHeight;
+                                    content.style.marginBottom = missing + "px";
+                                }
+                            }
+                            previousScrollTop = element.scrollTop;
+
+                            if (expanding) {
+                                const height = button.getBoundingClientRect().height;
+                                const preview = Math.min(row.height - height, element.clientHeight * 0.4);
+                                requestAnimationFrame(() => {
+                                    if (!element.contains(button) || button.getAttribute("aria-expanded") !== "true") {
+                                        return;
+                                    }
+                                    const space = element.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom;
+                                    if (space >= preview) {
+                                        return;
+                                    }
+                                    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                                    element.scrollBy({ top: preview - space, behavior: reduceMotion ? "auto" : "smooth" });
+                                });
+                            }
+                        });
+                    };
+                    if (startAtBottom) {
+                        element.addEventListener("click", anchorToggle, true);
+                    }
+                    const observer = new ResizeObserver(notify);
+                    observer.observe(element);
+                    observer.observe(element.firstElementChild);
+                    element.addEventListener("scroll", notify);
+                    element.__robaloScrollCleanup = () => {
+                        observer.disconnect();
+                        element.removeEventListener("click", anchorToggle, true);
+                        element.removeEventListener("scroll", notify);
+                    };
+                },
+                unobserveScroll(element) {
+                    if (element && element.__robaloScrollCleanup) {
+                        element.__robaloScrollCleanup();
+                        delete element.__robaloScrollCleanup;
+                    }
+                },
+                getSidebarMaxWidth(page, divider) {
+                    if (!page || !divider) {
+                        return 0;
+                    }
+
+                    return Math.max(0, page.clientWidth - divider.offsetWidth);
+                },
+            };
+
+            function setStartupStage(stage) {
+                startupStage = stage;
+                if (!status.hidden) {
+                    detail.textContent = stage;
+                }
+            }
+
+            function showStatus(title, description) {
+                progress.hidden = true;
+                status.hidden = false;
+                message.textContent = title;
+                detail.textContent = description;
+            }
+
+            function updateResourceStatus() {
+                if (startupSettled || !status.isConnected) {
+                    clearInterval(resourceTimer);
+                    return;
+                }
+
+                resources.hidden = startupStage !== startingBlazor;
+                if (resources.hidden) {
+                    return;
+                }
+
+                const pending = [];
+                for (const [url, name] of bootResources) {
+                    if (performance.getEntriesByName(url, "resource").length === 0) {
+                        pending.push(name);
+                    }
+                }
+
+                if (bootResources.size === 0) {
+                    resources.textContent = "Blazor hasn’t reported any startup resource requests yet.";
+                } else if (pending.length === 0) {
+                    resources.textContent = `${navigator.userAgent} recorded a response for all ${bootResources.size} startup resources.`;
+                } else {
+                    const names = pending.slice(0, 5).join(", ");
+                    const remaining = pending.length > 5 ? ` and ${pending.length - 5} more` : "";
+                    resources.textContent = `No response recorded for ${pending.length} of ${bootResources.size}: ${names}${remaining}.`;
+                }
+
+                if (runtimeUrl && runtimeProbe.hidden && performance.getEntriesByName(runtimeUrl, "resource").length > 0) {
+                    runtimeProbe.hidden = false;
+                    runtimeProbe.textContent = `${navigator.userAgent} is still waiting for the dotnet.js import.`;
+                    import(runtimeUrl).then(
+                        () => {
+                            if (!startupSettled) {
+                                runtimeProbe.textContent = `${navigator.userAgent} imported and evaluated dotnet.js.`;
+                            }
+                        },
+                        error => { showFailure(error); });
+                }
+            }
+
+            const slowStartup = setTimeout(() => {
+                if (!startupSettled && status.isConnected) {
+                    showStatus("Robalo is taking longer than expected", startupStage);
+                    updateResourceStatus();
+                    resourceTimer = setInterval(updateResourceStatus, 1000);
+                }
+            }, 30000);
+
+            function onUnhandledRejection(event) {
+                const reason = event.reason;
+                showFailure(reason instanceof Error ? reason : new Error(String(reason ?? "Unhandled startup rejection.")));
+            }
+
+            function onWindowError(event) {
+                const error = event.error instanceof Error ? event.error : new Error(event.message || "Unhandled startup error.");
+                showFailure(error);
+            }
+
+            function cleanupStartupHandlers() {
+                window.removeEventListener("unhandledrejection", onUnhandledRejection);
+                window.removeEventListener("error", onWindowError);
+            }
+
+            function showFailure(error) {
+                if (startupSettled) {
+                    return;
+                }
+
+                startupSettled = true;
+                cleanupStartupHandlers();
+                clearTimeout(slowStartup);
+                clearInterval(resourceTimer);
+                resources.hidden = true;
+                runtimeProbe.hidden = true;
+                console.error("Robalo startup failed", error);
+                showStatus("Couldn’t start Robalo", error instanceof Error ? error.message : String(error));
+            }
+
+            window.addEventListener("unhandledrejection", onUnhandledRejection);
+            window.addEventListener("error", onWindowError);
+
+            document.getElementById("startup-retry").addEventListener("click", () => location.reload());
+            script.addEventListener("error", () => showFailure(new Error(`Could not load ${script.src}`)));
+            script.addEventListener("load", async () => {
+                setStartupStage(startingBlazor);
+                try {
+                    const importMap = document.querySelector('script[type="importmap"]');
+                    const imports = JSON.parse(importMap?.textContent || "{}").imports ?? {};
+                    await Blazor.start({
+                        loadBootResource(type, name, defaultUri) {
+                            const resourceUri = imports[`./${defaultUri}`] ?? defaultUri;
+                            const url = new URL(resourceUri, document.baseURI).href;
+                            bootResources.set(url, name);
+                            if (type === "dotnetjs") {
+                                runtimeUrl = url;
+                            }
+                            return null;
+                        },
+                    });
+                    if (startupSettled) {
+                        return;
+                    }
+
+                    startupSettled = true;
+                    cleanupStartupHandlers();
+                    clearTimeout(slowStartup);
+                    clearInterval(resourceTimer);
+                    setStartupStage("Waiting for the first screen.");
+                    resources.hidden = true;
+                    runtimeProbe.hidden = true;
+                } catch (error) {
+                    showFailure(error);
+                }
+            });
+        })();
+    </script>
 </body>
 
 </html>
