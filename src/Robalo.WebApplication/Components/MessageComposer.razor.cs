@@ -152,7 +152,16 @@ public partial class MessageComposer(ControllerClient controller, MessageDrafts 
                 return;
             }
 
-            Draft = string.Empty;
+            var draftAfterSubmit = Draft;
+            if (string.Equals(draftAfterSubmit, content, StringComparison.Ordinal))
+            {
+                Draft = string.Empty;
+            }
+            else if (draftAfterSubmit.StartsWith(content, StringComparison.Ordinal))
+            {
+                Draft = draftAfterSubmit[content.Length..];
+            }
+
             await MessageSent.InvokeAsync(threadId);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
