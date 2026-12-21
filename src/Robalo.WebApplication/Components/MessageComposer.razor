@@ -25,7 +25,8 @@
                   @ontouchmove="UpdateSwipe"
                   @ontouchmove:preventDefault="@(swipeStart is not null)"
                   @ontouchend="FinishSwipeAsync"
-                  @ontouchcancel="ResetSwipe"></textarea>
+                  @ontouchcancel="ResetSwipe"
+                  disabled="@isSubmitting"></textarea>
         @if (swipeDistance > 8)
         {
             <span class="swipe-hint @(swipeDistance >= SwipeThreshold ? "ready" : null)" aria-hidden="true">
@@ -38,8 +39,7 @@
                     class="btn btn-primary send-button"
                     aria-label="@(isSubmitting ? "Sending…" : "Send")"
                     aria-keyshortcuts="@(useCommand ? "Meta+Enter" : "Control+Enter")"
-                    disabled="@(!CanSend)" title="@(controller.IsOnline ? "Send" : "Sending will be available when you reconnect.")"
-                    @onmousedown:preventDefault>
+                    disabled="@(!CanSend)" title="@(controller.IsOnline ? "Send" : "Sending will be available when you reconnect.")">
                 @if (isSubmitting)
                 {
                     <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
