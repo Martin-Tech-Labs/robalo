@@ -20,11 +20,16 @@
                   rows="@DraftRows"
                   @bind="Draft"
                   @bind:event="oninput"
+                  @onkeydown="HandleKeyDownAsync"
                   disabled="@isSubmitting"></textarea>
         <button type="submit"
                 class="btn btn-primary"
+                aria-keyshortcuts="@(useCommand ? "Meta+Enter" : "Control+Enter")"
                 disabled="@(!CanSend)" title="@(controller.IsOnline ? null : "Sending will be available when you reconnect.")">
             @(isSubmitting ? "Sending…" : "Send")
         </button>
     </div>
+    <small class="text-secondary shortcut-hint">
+        Press <span class="text-nowrap"><kbd>@(useCommand ? "⌘" : "Ctrl")</kbd> + <kbd>Enter</kbd></span> to send a message.
+    </small>
 </form>

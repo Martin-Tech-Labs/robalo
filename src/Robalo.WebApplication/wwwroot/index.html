@@ -108,6 +108,9 @@
             }
 
             window.robaloUi = {
+                usesCommandKey() {
+                    return /^(Mac|iPhone|iPad|iPod)/.test(navigator.platform);
+                },
                 isVisible(elementId) {
                     const element = document.getElementById(elementId);
                     return element !== null && getComputedStyle(element).display !== "none";

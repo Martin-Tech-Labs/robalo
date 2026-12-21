@@ -1,11 +1,14 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 
 namespace Robalo.WebApplication.Components;
 
-public partial class MessageComposer(ControllerClient controller, MessageDrafts drafts) : IDisposable
+public partial class MessageComposer(ControllerClient controller, MessageDrafts drafts, IJSRuntime jsRuntime) : IDisposable
 {
+    private readonly bool useCommand = UsesCommandKey(jsRuntime);
     private readonly CancellationTokenSource lifetime = new();
     private string Draft
     {
@@ -46,6 +49,24 @@ public partial class MessageComposer(ControllerClient controller, MessageDrafts 
         lifetime.Cancel();
         lifetime.Dispose();
     }
+
+    private static bool UsesCommandKey(IJSRuntime jsRuntime)
+    {
+        try
+        {
+            return jsRuntime is IJSInProcessRuntime browser && browser.Invoke<bool>("robaloUi.usesCommandKey");
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
+    private Task HandleKeyDownAsync(KeyboardEventArgs args) =>
+        args.Key == "Enter" && !args.ShiftKey && !args.AltKey && !args.Repeat && !args.IsComposing &&
+        (useCommand ? args.MetaKey && !args.CtrlKey : args.CtrlKey && !args.MetaKey)
+            ? SubmitAsync()
+            : Task.CompletedTask;
 
     private async Task SubmitAsync()
     {
