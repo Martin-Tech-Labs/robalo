@@ -25,7 +25,7 @@ public partial class MessageComposer(ControllerClient controller, MessageDrafts 
     public EventCallback ThreadMissing { get; set; }
 
     [Parameter, EditorRequired]
-    public required Uri SubmitHref { get; set; }
+    public required Func<string, CancellationToken, Task<string>> Submit { get; set; }
 
     [Parameter]
     public EventCallback<string> MessageSent { get; set; }
@@ -60,7 +60,7 @@ public partial class MessageComposer(ControllerClient controller, MessageDrafts 
         var content = Draft;
         try
         {
-            var threadId = await controller.SendMessageAsync(SubmitHref, content, lifetime.Token);
+            var threadId = await Submit(content, lifetime.Token);
             if (disposed)
             {
                 return;

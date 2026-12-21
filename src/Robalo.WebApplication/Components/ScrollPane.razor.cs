@@ -9,6 +9,8 @@ public partial class ScrollPane(IJSRuntime jsRuntime) : IAsyncDisposable
     private DotNetObjectReference<ScrollPane>? scrollWatcher;
     private bool canScrollUp;
     private bool canScrollDown;
+    private bool hasUnread;
+    private int bottomVisits;
 
     [Parameter, EditorRequired]
     public required string Label { get; set; }
@@ -18,6 +20,12 @@ public partial class ScrollPane(IJSRuntime jsRuntime) : IAsyncDisposable
 
     [Parameter]
     public EventCallback OnNearTop { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> UnreadChanged { get; set; }
+
+    [Parameter]
+    public bool InitiallyUnread { get; set; }
 
     [Parameter, EditorRequired]
     public required RenderFragment ChildContent { get; set; }
@@ -29,6 +37,7 @@ public partial class ScrollPane(IJSRuntime jsRuntime) : IAsyncDisposable
             return;
         }
 
+        hasUnread = InitiallyUnread;
         scrollWatcher = DotNetObjectReference.Create(this);
         try
         {
@@ -40,12 +49,33 @@ public partial class ScrollPane(IJSRuntime jsRuntime) : IAsyncDisposable
         }
     }
 
+    internal async Task MarkUnreadAsync(Task<bool> incoming)
+    {
+        var visits = bottomVisits;
+        if (canScrollDown && !hasUnread && await incoming && visits == bottomVisits)
+        {
+            hasUnread = true;
+            await UnreadChanged.InvokeAsync(true);
+            StateHasChanged();
+        }
+    }
+
     [JSInvokable]
-    public Task RefreshScrollStateAsync(bool up, bool down)
+    public async Task RefreshScrollStateAsync(bool up, bool down)
     {
         canScrollUp = up;
         canScrollDown = down;
-        return InvokeAsync(StateHasChanged);
+        if (!down)
+        {
+            bottomVisits++;
+            if (hasUnread)
+            {
+                hasUnread = false;
+                await UnreadChanged.InvokeAsync(false);
+            }
+        }
+
+        await InvokeAsync(StateHasChanged);
     }
 
     [JSInvokable]
@@ -65,6 +95,7 @@ public partial class ScrollPane(IJSRuntime jsRuntime) : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        bottomVisits++;
         if (scrollWatcher is null)
         {
             return;

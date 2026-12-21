@@ -34,14 +34,20 @@
             <ul>
                 @foreach (var thread in threads)
                 {
+                    var unread = UnreadThreadIds.Contains(thread.Id);
                     <li @key="thread.Id" class="@(liveThreadIds.Contains(thread.Id) ? "thread-item--new" : null)"
                         @ontouchstart="BeginSwipe" @ontouchstart:stopPropagation
                         @ontouchend="args => EndSwipeAsync(args, thread)" @ontouchend:stopPropagation
                         @ontouchcancel="() => swipeStart = null" @ontouchcancel:stopPropagation>
                         <ThreadDetails Thread="thread" CanDelete="controller.IsOnline" DeleteRequested="RequestDeletionAsync" @bind-ExpandedThreadId="expandedThreadId">
                             <button type="button" class="thread-title"
+                                    aria-description="@(unread ? "Unread messages" : null)"
                                     aria-current="@(SelectedThreadId == thread.Id ? "true" : null)"
                                     @onclick="() => ThreadSelected.InvokeAsync(thread)">@thread.Title</button>
+                            @if (unread)
+                            {
+                                <span class="unread-dot" aria-hidden="true"></span>
+                            }
                             <button type="button" class="chat-actions" aria-label="@($"Actions for {thread.Title}")"
                                     aria-expanded="@(actionsThreadId == thread.Id ? "true" : "false")"
                                     @onclick:stopPropagation

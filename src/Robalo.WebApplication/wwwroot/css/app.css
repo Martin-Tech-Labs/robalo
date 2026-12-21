@@ -2,6 +2,45 @@ html, body {
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
+.unread-dot {
+    flex: none;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: #399fff;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .unread-dot {
+        animation: unread-pop 260ms ease-out;
+    }
+
+    .thread-menu .unread-dot,
+    .scroll-hint-down .unread-dot {
+        animation: unread-pop 260ms ease-out, unread-pulse 650ms ease-out 260ms 2;
+    }
+}
+
+@keyframes unread-pop {
+    from { transform: scale(0.25); opacity: 0; }
+    65% { transform: scale(1.25); }
+    to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes unread-pulse {
+    50% { box-shadow: 0 0 10px 4px rgb(34 153 255 / 70%); }
+}
+
+.thread-menu .unread-dot,
+.scroll-hint-down .unread-dot {
+    position: absolute;
+    top: 0.15rem;
+    right: 0.15rem;
+    background: radial-gradient(circle at 34% 28%, #a5eaff, #38adff 35%, #1277ed 80%);
+    box-shadow: 0 0 6px 1px rgb(34 153 255 / 55%);
+}
+
 h1:focus {
     outline: none;
 }

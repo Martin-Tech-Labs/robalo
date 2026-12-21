@@ -13,6 +13,8 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
 {
     private readonly CancellationTokenSource subscriptionCancellation = new();
     private readonly Dictionary<string, ThreadActivity> activities = new();
+    private readonly HashSet<string> sentMessageIds = new();
+    private readonly HashSet<Task> pendingSends = new();
     private Task? subscription;
     private Task? recovery;
 
@@ -463,7 +465,50 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
             page.Links.Prev?.Href);
     }
 
+    internal async Task<bool> IsIncomingAsync(string messageId)
+    {
+        // Either SSE stream can deliver the message before its POST returns the ID.
+        if (pendingSends.Count > 0)
+        {
+            await Task.WhenAll(pendingSends);
+        }
+
+        return !sentMessageIds.Contains(messageId);
+    }
+
+    internal async Task<string> CreateThreadAsync(Uri submitHref, string content, CancellationToken cancellationToken)
+    {
+        var result = await PostMessageAsync(submitHref, content, ControllerJsonContext.Default.CreateThreadResponse, cancellationToken);
+        return RequireThreadId(result.ThreadId);
+    }
+
+    private static string RequireThreadId(string threadId) =>
+        string.IsNullOrWhiteSpace(threadId) ? throw new JsonException("The Controller returned no thread ID.") : threadId;
+
     internal async Task<string> SendMessageAsync(Uri submitHref, string content, CancellationToken cancellationToken)
+    {
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        pendingSends.Add(completed.Task);
+        try
+        {
+            var result = await PostMessageAsync(submitHref, content, ControllerJsonContext.Default.SendMessageResponse, cancellationToken);
+            var threadId = RequireThreadId(result.ThreadId);
+            if (string.IsNullOrWhiteSpace(result.MessageId))
+            {
+                throw new JsonException("The Controller returned no message ID.");
+            }
+
+            sentMessageIds.Add(result.MessageId);
+            return threadId;
+        }
+        finally
+        {
+            pendingSends.Remove(completed.Task);
+            completed.SetResult();
+        }
+    }
+
+    private async Task<T> PostMessageAsync<T>(Uri submitHref, string content, JsonTypeInfo<T> responseType, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, submitHref)
         {
@@ -487,13 +532,8 @@ public sealed class ControllerClient(HttpClient httpClient, ControllerOptions op
                 response.StatusCode);
         }
 
-        var result = await response.Content.ReadFromJsonAsync(ControllerJsonContext.Default.SendMessageResponse, cancellationToken);
-        if (string.IsNullOrWhiteSpace(result?.ThreadId))
-        {
-            throw new JsonException("The Controller returned no thread ID.");
-        }
-
-        return result.ThreadId;
+        return await response.Content.ReadFromJsonAsync(responseType, cancellationToken)
+            ?? throw new JsonException("The Controller returned an empty JSON response.");
     }
 
     internal static string FormatError(Exception exception)
@@ -688,7 +728,8 @@ internal sealed class MessageTooLongException(int limit)
     public int Limit { get; } = limit;
 }
 
-internal sealed record SendMessageResponse(string ThreadId);
+internal sealed record CreateThreadResponse(string ThreadId);
+internal sealed record SendMessageResponse(string ThreadId, string MessageId);
 internal sealed record CreateMessageRequest(string Content);
 internal sealed record ThreadListResult(ThreadListItem[] Threads, Uri SelfHref);
 internal sealed record MessagePageResult(MessageResponse[] Messages, Uri? PreviousHref);
@@ -743,6 +784,7 @@ internal sealed record ControllerLink(Uri Href);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(CreateMessageRequest))]
+[JsonSerializable(typeof(CreateThreadResponse))]
 [JsonSerializable(typeof(SendMessageResponse))]
 [JsonSerializable(typeof(ServiceDiscoveryResponse))]
 [JsonSerializable(typeof(ThreadListResponse))]

@@ -16,6 +16,7 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
     private static readonly HtmlSanitizer MarkdownSanitizer = new();
     private readonly CancellationTokenSource lifetime = new();
     private readonly Lock appendLock = new();
+    private ScrollPane? history;
     private IDisposable? threadSubscription;
     private ChatMessage[]? messages;
     private MessageResponse? checkpoint;
@@ -35,6 +36,12 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
 
     [Parameter, EditorRequired]
     public required ThreadListItem Thread { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<bool> UnreadChanged { get; set; }
+
+    [Parameter]
+    public bool InitiallyUnread { get; set; }
 
     private bool IsTyping => controller.IsTyping(Thread.Id);
 
@@ -237,6 +244,11 @@ public partial class ChatWindow(ControllerClient controller) : IDisposable
             }
 
             messages = OrderMessages([.. messages, new ChatMessage(response, RenderMarkdown(message.Content), IsLive: true)]);
+        }
+
+        if (history is not null)
+        {
+            _ = history.MarkUnreadAsync(controller.IsIncomingAsync(message.MessageId));
         }
 
         StateHasChanged();

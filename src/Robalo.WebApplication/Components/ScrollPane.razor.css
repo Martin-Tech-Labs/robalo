@@ -96,6 +96,10 @@
     color: #fff;
 }
 
+.bottom-up .scroll-hint-down:has(.unread-dot) {
+    opacity: 1;
+}
+
 .scroll-hint:focus-visible {
     outline: 2px solid #97c7eb;
     outline-offset: 2px;

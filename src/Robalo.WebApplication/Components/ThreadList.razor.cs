@@ -39,6 +39,12 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
     [Parameter]
     public EventCallback<bool> HasThreadsChanged { get; set; }
 
+    [Parameter, EditorRequired]
+    public required IReadOnlySet<string> UnreadThreadIds { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<string> ThreadUnread { get; set; }
+
     internal Task SelectPreviousOrLatestAsync(string? previousThreadId)
     {
         var next = threads?.FirstOrDefault(thread => thread.Id == previousThreadId)
@@ -181,7 +187,8 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
             var result = await controller.ListThreads(cancellationToken);
             createThreadHref = result.SelfHref;
             threads = (threads ?? [])
-                .Concat(result.Threads.OrderByDescending(thread => thread.ModifiedOn))
+                .Concat(result.Threads)
+                .OrderByDescending(thread => thread.ModifiedOn)
                 .DistinctBy(thread => thread.Id)
                 .ToArray();
 
@@ -211,9 +218,28 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
 
     private void OnMessageReceived(StreamMessage message) => _ = InvokeAsync(() => UpdateThreadFromMessageAsync(message));
 
+    private async Task MarkUnreadAsync(StreamMessage message)
+    {
+        if (await controller.IsIncomingAsync(message.MessageId) && !lifetime.IsCancellationRequested &&
+            message.ThreadId != SelectedThreadId && !UnreadThreadIds.Contains(message.ThreadId))
+        {
+            await ThreadUnread.InvokeAsync(message.ThreadId);
+        }
+    }
+
     private async Task UpdateThreadFromMessageAsync(StreamMessage message)
     {
-        if (lifetime.IsCancellationRequested || await UpdateThreadActivityIfListedAsync(message.ThreadId, message.CreatedOn))
+        if (lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (message.ThreadId != SelectedThreadId && !UnreadThreadIds.Contains(message.ThreadId))
+        {
+            _ = MarkUnreadAsync(message);
+        }
+
+        if (await UpdateThreadActivityIfListedAsync(message.ThreadId, message.CreatedOn))
         {
             return;
         }
@@ -250,7 +276,7 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
                     liveThreadIds.Add(thread.Id);
                 }
 
-                threads = [thread, .. threads ?? []];
+                threads = (threads ?? []).Prepend(thread).OrderByDescending(item => item.ModifiedOn).ToArray();
                 StateHasChanged();
 
                 if (threads.Length == 1)
@@ -293,11 +319,17 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
         var thread = currentThreads[index];
         if (lastActivity > thread.ModifiedOn)
         {
-            currentThreads[index] = thread with { ModifiedOn = lastActivity };
+            var updated = thread with { ModifiedOn = lastActivity };
+            currentThreads[index] = updated;
+            if (index > 0 && lastActivity > currentThreads[index - 1].ModifiedOn)
+            {
+                threads = currentThreads.OrderByDescending(item => item.ModifiedOn).ToArray();
+            }
+
             StateHasChanged();
             if (threadId == SelectedThreadId)
             {
-                await SelectedThreadUpdated.InvokeAsync(currentThreads[index]);
+                await SelectedThreadUpdated.InvokeAsync(updated);
             }
         }
 
