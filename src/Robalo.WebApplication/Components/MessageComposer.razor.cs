@@ -1,11 +1,14 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 
 namespace Robalo.WebApplication.Components;
 
-public partial class MessageComposer(ControllerClient controller, MessageDrafts drafts) : IDisposable
+public partial class MessageComposer(ControllerClient controller, MessageDrafts drafts, IJSRuntime jsRuntime) : IDisposable
 {
+    private readonly bool useCommand = UsesCommandKey(jsRuntime);
     private readonly CancellationTokenSource lifetime = new();
     private string Draft
     {
@@ -17,6 +20,10 @@ public partial class MessageComposer(ControllerClient controller, MessageDrafts 
     private string? lengthNotice;
     private bool isSubmitting;
     private bool disposed;
+    private const int SwipeThreshold = 64;
+    private ElementReference textBox;
+    private TouchPoint? swipeStart;
+    private int swipeDistance;
 
     [Parameter, EditorRequired]
     public required string DraftKey { get; set; }
@@ -30,7 +37,9 @@ public partial class MessageComposer(ControllerClient controller, MessageDrafts 
     [Parameter]
     public EventCallback<string> MessageSent { get; set; }
 
-    private bool CanSend => controller.IsOnline && !isSubmitting && !string.IsNullOrWhiteSpace(Draft);
+    private bool HasDraft => !string.IsNullOrWhiteSpace(Draft);
+
+    private bool CanSend => controller.IsOnline && !isSubmitting && HasDraft;
 
     protected override void OnInitialized() => controller.ConnectionChanged += OnConnectionChanged;
 
@@ -45,6 +54,83 @@ public partial class MessageComposer(ControllerClient controller, MessageDrafts 
         controller.ConnectionChanged -= OnConnectionChanged;
         lifetime.Cancel();
         lifetime.Dispose();
+    }
+
+    private static bool UsesCommandKey(IJSRuntime jsRuntime)
+    {
+        try
+        {
+            return jsRuntime is IJSInProcessRuntime browser && browser.Invoke<bool>("robaloUi.usesCommandKey");
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
+    private Task HandleKeyDownAsync(KeyboardEventArgs args) =>
+        args.Key == "Enter" && !args.ShiftKey && !args.AltKey && !args.Repeat && !args.IsComposing &&
+        (useCommand ? args.MetaKey && !args.CtrlKey : args.CtrlKey && !args.MetaKey)
+            ? SubmitAsync()
+            : Task.CompletedTask;
+
+    private bool CanSwipeToSend()
+    {
+        try
+        {
+            return CanSend && jsRuntime is IJSInProcessRuntime browser &&
+                browser.Invoke<bool>("robaloUi.canSwipeToSend", textBox);
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
+    private void StartSwipe(TouchEventArgs args)
+    {
+        ResetSwipe();
+        if (args.Touches is [var touch] && CanSwipeToSend())
+        {
+            swipeStart = touch;
+        }
+    }
+
+    private int UpwardDistance(TouchPoint touch)
+    {
+        if (swipeStart is not { } start || touch.Identifier != start.Identifier)
+        {
+            return 0;
+        }
+
+        var up = start.ClientY - touch.ClientY;
+        return up > 2 * Math.Abs(touch.ClientX - start.ClientX) ? (int)up : 0;
+    }
+
+    private void UpdateSwipe(TouchEventArgs args)
+    {
+        if (args.Touches is [var touch])
+        {
+            swipeDistance = Math.Min(SwipeThreshold, UpwardDistance(touch));
+        }
+        else
+        {
+            ResetSwipe();
+        }
+    }
+
+    private Task FinishSwipeAsync(TouchEventArgs args)
+    {
+        var send = args.Touches.Length == 0 && args.ChangedTouches is [var end] &&
+            UpwardDistance(end) >= SwipeThreshold && CanSwipeToSend();
+        ResetSwipe();
+        return send ? SubmitAsync() : Task.CompletedTask;
+    }
+
+    private void ResetSwipe()
+    {
+        swipeStart = null;
+        swipeDistance = 0;
     }
 
     private async Task SubmitAsync()

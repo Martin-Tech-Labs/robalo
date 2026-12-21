@@ -6,24 +6,124 @@
 }
 
 .message-composer-row {
+    position: relative;
     display: flex;
     align-items: flex-end;
-    gap: 0.5rem;
+    gap: 0.25rem;
+    padding: 0;
+    border-radius: 1rem;
+}
+
+.message-composer-row:focus-within {
+    border-color: #86b7fe;
+    box-shadow: 0 0 0 0.2rem rgb(13 110 253 / 18%);
 }
 
 .message-composer-row textarea {
     flex: 1;
     min-width: 0;
+    border: 0;
+    border-radius: inherit;
+    box-shadow: none;
+    background: transparent;
     field-sizing: content;
-    /* Include the form control's vertical padding and borders. */
-    min-height: calc(2lh + 0.75rem + 2px);
-    max-height: calc(8lh + 0.75rem + 2px);
+    min-height: max(60px, 2lh + 0.75rem);
+    max-height: calc(8lh + 0.75rem);
     overflow-y: auto;
+    overscroll-behavior-y: contain;
     resize: none;
 }
 
-.message-composer-row button {
+.swipe-hint {
+    position: absolute;
+    bottom: calc(100% + 4rem);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+    min-width: 9rem;
+    padding: 0.35rem 0.75rem;
+    text-align: center;
+    border-radius: 1rem;
+    background: #1d3146;
+    color: #fff;
     white-space: nowrap;
+    font-size: 0.875rem;
+    pointer-events: none;
+    opacity: 0.7;
+}
+
+.swipe-hint.ready {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .swipe-hint {
+        transition: opacity 120ms ease-out;
+    }
+}
+
+.send-button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: 0.5rem 0.5rem 0.5rem 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: #fff;
+}
+
+.send-button:disabled {
+    background: #89acd5;
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes send-appear {
+        from { opacity: 0; transform: scale(0.8); }
+    }
+
+    .send-button {
+        animation: send-appear 150ms ease-out;
+        transition: transform 120ms ease-out, background-color 150ms ease-out;
+    }
+
+    .send-button:active:enabled {
+        transform: scale(0.92);
+    }
+
+    .shortcut-hint {
+        transition: opacity 150ms ease-out, visibility 150ms;
+    }
+}
+
+.shortcut-hint {
+    text-align: start;
+}
+
+.message-composer:not(:has(.send-button)) .shortcut-hint {
+    opacity: 0;
+    visibility: hidden;
+}
+
+@media (max-width: 640px) {
+    .shortcut-hint {
+        text-align: center;
+        padding-bottom: 0.5rem;
+    }
+}
+
+.message-composer kbd {
+    display: inline-block;
+    padding: 0.1rem 0.35rem;
+    border: 1px solid #c6d3e2;
+    border-radius: 0.3rem;
+    box-shadow: 0 1px 0 #c6d3e2;
+    background: #fff;
+    color: #34516e;
+    font: 600 0.8rem/1.3 system-ui, sans-serif;
 }
 
 .message-composer-notice {
