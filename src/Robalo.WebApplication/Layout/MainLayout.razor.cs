@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using Robalo.WebApplication.Components;
 
 namespace Robalo.WebApplication.Layout;
 
-public partial class MainLayout(IJSRuntime jsRuntime, ControllerClient controller, MessageDrafts drafts) : IDisposable
+public partial class MainLayout(IJSRuntime jsRuntime, ControllerClient controller, MessageDrafts drafts, NavigationManager navigation) : IDisposable
 {
+    private const string NewChatFragment = "#new";
+    private const string ThreadPrefix = "#thread=";
     private const int MinimumSidebarWidth = 224;
     private const int KeyboardResizeStep = 16;
 
@@ -43,11 +46,19 @@ public partial class MainLayout(IJSRuntime jsRuntime, ControllerClient controlle
         }
     }
 
-    protected override void OnInitialized() => controller.ConnectionChanged += OnConnectionChanged;
+    protected override void OnInitialized()
+    {
+        controller.ConnectionChanged += OnConnectionChanged;
+        navigation.LocationChanged += OnLocationChanged;
+    }
 
     private void OnConnectionChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose() => controller.ConnectionChanged -= OnConnectionChanged;
+    public void Dispose()
+    {
+        controller.ConnectionChanged -= OnConnectionChanged;
+        navigation.LocationChanged -= OnLocationChanged;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -120,32 +131,89 @@ public partial class MainLayout(IJSRuntime jsRuntime, ControllerClient controlle
 
         if (threadList is not null)
         {
-            await threadList.RemoveThreadAsync(id, previousThreadId);
+            await threadList.RemoveThreadAsync(id);
+            if (selectedThread?.Id == id)
+            {
+                BackToChat();
+            }
         }
     }
 
-    private void SelectThread(ThreadListItem thread)
+    private void OnThreadsLoaded(Uri href)
     {
-        sidebarOpen = false;
-        pendingThreadId = null;
+        createThreadHref = href;
+        RestoreChat(navigation.Uri);
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        if (createThreadHref is not null)
+        {
+            RestoreChat(args.Location);
+            StateHasChanged();
+        }
+    }
+
+    private void RestoreChat(string location)
+    {
+        var fragment = new Uri(location).Fragment;
+        if (fragment == NewChatFragment)
+        {
+            OpenNewChat(replace: true);
+            return;
+        }
+
+        var id = fragment.StartsWith(ThreadPrefix, StringComparison.Ordinal)
+            ? Uri.UnescapeDataString(fragment[ThreadPrefix.Length..])
+            : null;
+        OpenOrFallback(id);
+    }
+
+    private void SelectThread(ThreadListItem thread) => OpenThread(thread, replace: thread.Id == pendingThreadId);
+
+    private void BackToChat() => OpenOrFallback(previousThreadId);
+
+    private void OpenOrFallback(string? threadId)
+    {
+        if (threadList?.FindOrLatest(threadId) is { } thread)
+        {
+            OpenThread(thread, replace: true);
+        }
+        else
+        {
+            OpenNewChat(replace: true);
+        }
+    }
+
+    private void OpenThread(ThreadListItem thread, bool replace)
+    {
         if (selectedThread is not null && selectedThread.Id != thread.Id)
         {
             previousThreadId = selectedThread.Id;
         }
 
         selectedThread = thread;
+        SetFragment(ThreadPrefix + Uri.EscapeDataString(thread.Id), replace);
     }
 
-    private Task BackToChatAsync() =>
-        threadList?.SelectPreviousOrLatestAsync(previousThreadId) ?? Task.CompletedTask;
+    private void StartNewThread() => OpenNewChat(replace: false);
 
-    private void StartNewThread(Uri href)
+    private void OpenNewChat(bool replace)
     {
-        sidebarOpen = false;
         previousThreadId = selectedThread?.Id ?? previousThreadId;
         selectedThread = null;
+        SetFragment(NewChatFragment, replace);
+    }
+
+    private void SetFragment(string fragment, bool replace)
+    {
+        sidebarOpen = false;
         pendingThreadId = null;
-        createThreadHref = href;
+        var current = new Uri(navigation.Uri);
+        if (current.Fragment != fragment)
+        {
+            navigation.NavigateTo(current.GetLeftPart(UriPartial.Query) + fragment, replace: replace);
+        }
     }
 
     private void ThreadCreated(string threadId) => pendingThreadId = threadId;

@@ -31,7 +31,7 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
     public EventCallback<ThreadListItem> SelectedThreadUpdated { get; set; }
 
     [Parameter]
-    public EventCallback<Uri> NewThreadRequested { get; set; }
+    public EventCallback NewThreadRequested { get; set; }
 
     [Parameter]
     public string? PendingThreadId { get; set; }
@@ -45,14 +45,13 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
     [Parameter, EditorRequired]
     public EventCallback<string> ThreadUnread { get; set; }
 
-    internal Task SelectPreviousOrLatestAsync(string? previousThreadId)
-    {
-        var next = threads?.FirstOrDefault(thread => thread.Id == previousThreadId)
-            ?? threads?.MaxBy(thread => thread.ModifiedOn);
-        return next is not null ? ThreadSelected.InvokeAsync(next) : Task.CompletedTask;
-    }
+    [Parameter]
+    public EventCallback<Uri> ThreadsLoaded { get; set; }
 
-    internal async Task RemoveThreadAsync(string id, string? previousThreadId)
+    internal ThreadListItem? FindOrLatest(string? threadId) =>
+        threads?.FirstOrDefault(thread => thread.Id == threadId) ?? threads?.FirstOrDefault();
+
+    internal async Task RemoveThreadAsync(string id)
     {
         if (threads is null || createThreadHref is null)
         {
@@ -74,18 +73,6 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
         if (threads.Length == 0)
         {
             await HasThreadsChanged.InvokeAsync(false);
-        }
-
-        if (SelectedThreadId == id)
-        {
-            if (threads.Length == 0)
-            {
-                await NewThreadRequested.InvokeAsync(createThreadHref);
-            }
-            else
-            {
-                await SelectPreviousOrLatestAsync(previousThreadId);
-            }
         }
 
         StateHasChanged();
@@ -193,14 +180,7 @@ public partial class ThreadList(ControllerClient controller, IJSRuntime jsRuntim
                 .ToArray();
 
             await HasThreadsChanged.InvokeAsync(threads.Length > 0);
-            if (threads.Length == 0)
-            {
-                await NewThreadRequested.InvokeAsync(result.SelfHref);
-            }
-            else if (SelectedThreadId is null)
-            {
-                await ThreadSelected.InvokeAsync(threads[0]);
-            }
+            await ThreadsLoaded.InvokeAsync(result.SelfHref);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
