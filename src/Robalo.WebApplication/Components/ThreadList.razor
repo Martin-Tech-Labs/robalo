@@ -1,10 +1,11 @@
 <section class="threads" @onclick="() => actionsThreadId = null" aria-label="Chats">
     <div class="threads-heading">
-        @if (createThreadHref is { } href)
+        @if (createThreadHref is not null)
         {
-            <button type="button" class="new-thread" @onclick="() => NewThreadRequested.InvokeAsync(href)">
+            <button type="button" class="new-thread" disabled="@(SelectedThreadId is null)"
+                    @onclick="() => NewThreadRequested.InvokeAsync()">
                 <NewChatIcon />
-                New chat
+                New
             </button>
         }
     </div>

@@ -31,12 +31,16 @@
     font-weight: 600;
 }
 
-.new-thread:active {
+.new-thread:disabled {
+    opacity: 0.6;
+}
+
+.new-thread:enabled:active {
     background: #396fa1;
 }
 
 @media (hover: hover) {
-    .new-thread:hover {
+    .new-thread:enabled:hover {
         background: #396fa1;
     }
 }
@@ -57,14 +61,14 @@
         transition: transform 500ms ease-out;
     }
 
-    .new-thread:active::after {
+    .new-thread:enabled:active::after {
         transform: translateX(-55%);
         transition: none;
     }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .new-thread:hover::after {
+    .new-thread:enabled:hover::after {
         animation: new-chat-wave 1.2s linear infinite;
     }
 }

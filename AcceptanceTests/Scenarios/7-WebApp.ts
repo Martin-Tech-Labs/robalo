@@ -46,8 +46,14 @@ describe('7 - Web App @webapp', () => {
             await page.getByRole('button', { name: 'Send', exact: true }).click();
         };
         const createChat = async (title: string) => {
-            await page.getByRole('button', { name: 'New chat', exact: true }).click();
+            const newChat = page.getByRole('button', { name: 'New', exact: true });
+            await newChat.waitFor();
+            if (await newChat.isEnabled()) {
+                await newChat.click();
+            }
             await page.getByRole('region', { name: 'New chat' }).waitFor();
+            expect(await newChat.isDisabled()).to.be.true;
+            expect(new URL(page.url()).hash).to.equal('#new');
             const [response] = await Promise.all([
                 page.waitForResponse(r => r.request().method() === 'POST' && r.url() === discovery._links.threads.href),
                 send(title)
@@ -57,20 +63,30 @@ describe('7 - Web App @webapp', () => {
             createdChats.push(thread._links.self);
             await chat(title).waitFor();
             await message(title).waitFor();
+            await page.waitForURL(url => url.hash === '#thread=' + thread.thread_id);
+            expect(await newChat.isEnabled()).to.be.true;
+            return page.url();
         };
 
         const first = `Say hello to Alex ${randomUUID()}`;
         const second = `Say hello to Sam ${randomUUID()}`;
         const followUp = 'What is your favourite colour?';
 
-        await createChat(first);
+        const firstUrl = await createChat(first);
         await messages.locator('.chat-message-assistant .chat-message-content').filter({ hasText: /\S/ })
             .first().waitFor();
         await send(followUp);
         await message(followUp).waitFor();
 
-        await createChat(second);
+        const secondUrl = await createChat(second);
         expect(await message(first).count()).to.equal(0);
+
+        await page.goBack();
+        await message(first).waitFor();
+        expect(page.url()).to.equal(firstUrl);
+        await page.goForward();
+        await message(second).waitFor();
+        expect(page.url()).to.equal(secondUrl);
 
         await chat(first).click();
         await message(first).waitFor();
@@ -81,7 +97,11 @@ describe('7 - Web App @webapp', () => {
         await message(second).waitFor();
         expect(await message(followUp).count()).to.equal(0);
 
+        await page.goto(firstUrl);
+        await message(followUp).waitFor();
         await page.reload();
+        await message(followUp).waitFor();
+        expect(page.url()).to.equal(firstUrl);
         await chat(first).waitFor();
         await chat(second).waitFor();
     });

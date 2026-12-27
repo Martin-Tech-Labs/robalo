@@ -21,7 +21,7 @@
         {
             <div class="connection-status" role="status">Reconnecting…</div>
         }
-        <ThreadList @ref="threadList" DeleteRequested="RequestDeletion" ThreadSelected="SelectThread" SelectedThreadId="@selectedThread?.Id"
+        <ThreadList @ref="threadList" DeleteRequested="RequestDeletion" ThreadsLoaded="OnThreadsLoaded" ThreadSelected="SelectThread" SelectedThreadId="@selectedThread?.Id"
                     UnreadThreadIds="unreadThreadIds" ThreadUnread="id => unreadThreadIds.Add(id)"
                     HasThreadsChanged="value => hasThreads = value"
                     SelectedThreadUpdated="thread => selectedThread = thread"
@@ -64,7 +64,7 @@
                                      MessageSent="ThreadCreated" />
                     @if (hasThreads)
                     {
-                        <button class="back-to-chat" type="button" @onclick="BackToChatAsync">
+                        <button class="back-to-chat" type="button" @onclick="BackToChat">
                             <span aria-hidden="true">←</span> Back to chat
                         </button>
                     }
