@@ -47,12 +47,9 @@ describe('7 - Web App @webapp', () => {
         };
         const createChat = async (title: string) => {
             const newChat = page.getByRole('button', { name: 'New', exact: true });
-            await newChat.waitFor();
-            if (await newChat.isEnabled()) {
-                await newChat.click();
-            }
+            await newChat.click();
             await page.getByRole('region', { name: 'New chat' }).waitFor();
-            expect(await newChat.isDisabled()).to.be.true;
+            expect(await newChat.isEnabled()).to.be.true;
             expect(new URL(page.url()).hash).to.equal('#new');
             const [response] = await Promise.all([
                 page.waitForResponse(r => r.request().method() === 'POST' && r.url() === discovery._links.threads.href),
