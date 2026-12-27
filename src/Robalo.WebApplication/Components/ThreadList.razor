@@ -2,8 +2,7 @@
     <div class="threads-heading">
         @if (createThreadHref is not null)
         {
-            <button type="button" class="new-thread" disabled="@(SelectedThreadId is null)"
-                    @onclick="() => NewThreadRequested.InvokeAsync()">
+            <button type="button" class="new-thread" @onclick="() => NewThreadRequested.InvokeAsync()">
                 <NewChatIcon />
                 New
             </button>
