@@ -26,7 +26,7 @@ services:
       -f /data/robalo.db
 
   playwright:
-    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
     init: true
     user: pwuser
     working_dir: /home/pwuser
@@ -40,7 +40,7 @@ services:
       retries: 30
 
   seq:
-    image: datalust/seq:2026.2.17775
+    image: datalust/seq:2026.2.17959
     ports:
       - "127.0.0.1:8081:80"
       - "127.0.0.1:5341:5341"
@@ -59,7 +59,7 @@ services:
       start_period: 5s
 
   ollama:
-    image: alpine/ollama:0.40.21
+    image: alpine/ollama:0.40.22
     ports:
       - "11500:11434"
     volumes:
