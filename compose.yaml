@@ -59,7 +59,7 @@ services:
       start_period: 5s
 
   ollama:
-    image: alpine/ollama:0.40.22
+    image: alpine/ollama:0.40.26
     ports:
       - "11500:11434"
     volumes:
