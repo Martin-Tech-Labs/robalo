@@ -147,6 +147,8 @@ public sealed class CompactionService : ICompactionService
             var summaryPrompt = new ThreadMessage(summaryInstruction, MessageRole.User);
 
             var messages = threadSnapshot.Context.ToList()[..(lastMessageIndex + 1)].Select(ThreadMessage.FromContextMessage).ToList();
+            // A final assistant message can be treated as a prefill and yield an empty reply.
+            // Append the summary request as a user message because some chat templates require system messages to come first.
             messages.Add(summaryPrompt);
 
             var llmResponse = await _llmClient.GetResponse(new LlmRequest(messages.ToArray()) with { TokenLimit = (int)Math.Floor(summaryMaxTokens) }, cancellationToken);

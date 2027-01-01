@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="588" viewBox="0 0 1040 588" role="img" aria-labelledby="title desc">
+  <title id="title">How clients ask for a summary</title>
+  <desc id="desc">Robalo, OpenCode, local Codex and OpenClaw’s cold checkpoint send individual messages, then a user instruction. Pi combines a transcript and instruction. OpenCode can also send a transcript followed by a separate instruction.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 18px; fill: #142d3e }
+    .label { font-weight: 700; font-size: 20px }
+    .note { font-size: 16px; fill: #456175 }
+    .user { fill: #006451; font-weight: 600 }
+    .section { fill: #456175; font-size: 15px; font-weight: 700; letter-spacing: 1.4px }
+  </style>
+  <rect width="1040" height="588" rx="18" fill="#f3f6f8"/>
+  <text x="34" y="46" style="font-size:30px;font-weight:700">How clients ask for a summary</text>
+  <text x="34" y="76" class="note">Green marks the user message containing the summary instruction. Arrows show message order.</text>
+  <text class="section" x="34" y="119">INDIVIDUAL MESSAGES</text>
+  <text class="section" x="34" y="407">SERIALIZED TRANSCRIPT</text>
+  <g transform="translate(0 134)">
+    <text class="label" x="34" y="30">Robalo</text>
+    <rect x="224" y="0" width="503" height="46" rx="9" fill="#dfeaf3"/>
+    <text class="" x="475.5" y="29" text-anchor="middle">Individual messages</text>
+    <path d="M739 23h21m-7-7 7 7-7 7" fill="none" stroke="#607788" stroke-width="2"/>
+    <rect x="772" y="0" width="234" height="46" rx="9" fill="#c6f0e2"/>
+    <text class="user" x="889" y="29" text-anchor="middle">User · Summary request</text>
+  </g>
+  <g transform="translate(0 194)">
+    <text class="label" x="34" y="30">OpenCode</text>
+    <rect x="224" y="0" width="503" height="46" rx="9" fill="#dfeaf3"/>
+    <text class="" x="475.5" y="29" text-anchor="middle">Individual messages</text>
+    <path d="M739 23h21m-7-7 7 7-7 7" fill="none" stroke="#607788" stroke-width="2"/>
+    <rect x="772" y="0" width="234" height="46" rx="9" fill="#c6f0e2"/>
+    <text class="user" x="889" y="29" text-anchor="middle">User · Summary request</text>
+  </g>
+  <g transform="translate(0 254)">
+    <text class="label" x="34" y="19">Codex</text>
+    <text class="note" x="34" y="41">Local summary</text>
+    <rect x="224" y="0" width="503" height="46" rx="9" fill="#dfeaf3"/>
+    <text class="" x="475.5" y="29" text-anchor="middle">Individual messages</text>
+    <path d="M739 23h21m-7-7 7 7-7 7" fill="none" stroke="#607788" stroke-width="2"/>
+    <rect x="772" y="0" width="234" height="46" rx="9" fill="#c6f0e2"/>
+    <text class="user" x="889" y="29" text-anchor="middle">User · Summary request</text>
+  </g>
+  <g transform="translate(0 314)">
+    <text class="label" x="34" y="19">OpenClaw</text>
+    <text class="note" x="34" y="41">Cold checkpoint</text>
+    <rect x="224" y="0" width="154" height="46" rx="9" fill="#e5e0f6"/>
+    <text class="" x="301" y="29" text-anchor="middle">System prompt</text>
+    <path d="M390 23h21m-7-7 7 7-7 7" fill="none" stroke="#607788" stroke-width="2"/>
+    <rect x="423" y="0" width="304" height="46" rx="9" fill="#dfeaf3"/>
+    <text class="" x="575" y="29" text-anchor="middle">Individual messages</text>
+    <path d="M739 23h21m-7-7 7 7-7 7" fill="none" stroke="#607788" stroke-width="2"/>
+    <rect x="772" y="0" width="234" height="46" rx="9" fill="#c6f0e2"/>
+    <text class="user" x="889" y="29" text-anchor="middle">User · Summary request</text>
+  </g>
+  <g transform="translate(0 422)">
+    <text class="label" x="34" y="30">Pi</text>
+    <rect x="224" y="0" width="154" height="46" rx="9" fill="#e5e0f6"/>
+    <text class="" x="301" y="29" text-anchor="middle">System prompt</text>
+    <path d="M390 23h21m-7-7 7 7-7 7" fill="none" stroke="#607788" stroke-width="2"/>
+    <rect x="423" y="0" width="583" height="46" rx="9" fill="#c6f0e2"/>
+    <text class="user" x="714.5" y="29" text-anchor="middle">User · Transcript + summary request</text>
+  </g>
+  <g transform="translate(0 482)">
+    <text class="label" x="34" y="19">OpenCode</text>
+    <text class="note" x="34" y="41">Transcript fallback</text>
+    <rect x="224" y="0" width="503" height="46" rx="9" fill="#dfeaf3"/>
+    <text class="" x="475.5" y="29" text-anchor="middle">User · Transcript</text>
+    <path d="M739 23h21m-7-7 7 7-7 7" fill="none" stroke="#607788" stroke-width="2"/>
+    <rect x="772" y="0" width="234" height="46" rx="9" fill="#c6f0e2"/>
+    <text class="user" x="889" y="29" text-anchor="middle">User · Summary request</text>
+  </g>
+  <text x="34" y="564" class="note">In a transcript, the speaker labels are part of the text. Individual messages keep their roles.</text>
+</svg>
