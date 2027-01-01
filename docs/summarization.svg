@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="466" viewBox="0 0 1040 466" role="img" aria-labelledby="title description">
+  <title id="title">Why Robalo asks for the summary last</title>
+  <desc id="description">A leading system instruction can leave a completed assistant reply as a prefill. A trailing system message may be rejected. Robalo instead ends with a user request.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #142d3e; font-size: 19px }
+    .title { font-size: 31px; font-weight: 700 }
+    .heading { font-size: 22px; font-weight: 650 }
+    .role { font-size: 14px; letter-spacing: 1px; font-weight: 700; fill: #456175 }
+    .early { fill: #973b22 }
+    .current { fill: #006451 }
+    .note { font-size: 17px; fill: #39586b }
+  </style>
+  <rect width="1040" height="466" rx="18" fill="#f3f6f8"/>
+  <text class="title" x="36" y="51">Why Robalo asks for the summary last</text>
+  <path d="M520 82V383" stroke="#c9d6dd"/>
+  <g transform="translate(36 0)">
+    <text class="heading early" y="104">System instruction first</text>
+    <rect y="124" width="452" height="52" rx="9" fill="#fce4d9"/>
+    <text class="role early" x="16" y="155">SYSTEM</text>
+    <text x="128" y="157">Summarize this conversation.</text>
+    <rect y="184" width="452" height="52" rx="9" fill="white"/>
+    <text class="role" x="16" y="215">USER</text>
+    <text x="128" y="217">Which database should we use?</text>
+    <rect y="244" width="452" height="52" rx="9" fill="white"/>
+    <text class="role" x="16" y="275">ASSISTANT</text>
+    <text x="128" y="277">SQLite for a single user.</text>
+    <path d="M49 304v25m-7-7 7 7 7-7" stroke="#973b22" stroke-width="2.5" fill="none"/>
+    <text class="heading early" y="362">Possible assistant prefill</text>
+    <text class="note" y="387">Continuing a finished reply can yield no text.</text>
+  </g>
+  <g transform="translate(552 0)">
+    <text class="heading current" y="104">User instruction last · Robalo</text>
+    <rect y="124" width="452" height="52" rx="9" fill="white"/>
+    <text class="role" x="16" y="155">USER</text>
+    <text x="128" y="157">Which database should we use?</text>
+    <rect y="184" width="452" height="52" rx="9" fill="white"/>
+    <text class="role" x="16" y="215">ASSISTANT</text>
+    <text x="128" y="217">SQLite for a single user.</text>
+    <rect y="244" width="452" height="52" rx="9" fill="#c6f0e2"/>
+    <text class="role current" x="16" y="275">USER</text>
+    <text x="128" y="277">Summarize this conversation.</text>
+    <path d="M49 304v25m-7-7 7 7 7-7" stroke="#006451" stroke-width="2.5" fill="none"/>
+    <text class="heading current" y="362">An explicit summary request</text>
+    <text class="note" y="387">The model gets a new user message to answer.</text>
+  </g>
+  <path d="M36 407H1004" stroke="#c9d6dd"/>
+  <text class="note" x="36" y="442">Why not put the system instruction last? Some templates reject any system message after the first position.</text>
+</svg>
